@@ -206,7 +206,6 @@ public final class FluidloggableConfig {
 		loadResult.config().ifPresent(FluidloggableConfig::applyConfig);
 
 	        loaded = true;
-		ConfiguredFluidloggableBlockSupport.invalidate();
 		if (loadResult.shouldSave()) {
 			save();
 		}
@@ -215,6 +214,7 @@ public final class FluidloggableConfig {
     public static synchronized void reload() {
         loaded = false;
         load();
+        ConfiguredFluidloggableBlockSupport.invalidate();
     }
 
     public static synchronized void save() {
