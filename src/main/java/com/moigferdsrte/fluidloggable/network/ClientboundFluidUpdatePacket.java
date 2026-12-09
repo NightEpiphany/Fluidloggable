@@ -15,7 +15,7 @@ public record ClientboundFluidUpdatePacket(BlockPos pos, FluidState state) imple
 	public static final StreamCodec<FriendlyByteBuf, ClientboundFluidUpdatePacket> STREAM_CODEC = StreamCodec.composite(
 		BlockPos.STREAM_CODEC,
 		ClientboundFluidUpdatePacket::pos,
-		ByteBufCodecs.idMapper(Fluid.FLUID_STATE_REGISTRY),
+		ByteBufCodecs.idMapper(Fluid.FLUID_STATE_REGISTRY::byId, Fluid.FLUID_STATE_REGISTRY::getId),
 		ClientboundFluidUpdatePacket::state,
 		ClientboundFluidUpdatePacket::new
 	);

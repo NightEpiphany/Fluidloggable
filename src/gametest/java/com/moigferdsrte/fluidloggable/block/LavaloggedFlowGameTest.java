@@ -27,7 +27,7 @@ public final class LavaloggedFlowGameTest {
 		closeHorizontalSides(level, channelPos, Direction.EAST);
 		level.setBlock(outputPos.below(), Blocks.STONE.defaultBlockState(), Block.UPDATE_ALL);
 		level.setBlock(channelPos, beaconChannel(), Block.UPDATE_ALL);
-		final FluidState source = Fluids.LAVA.getSource(false);
+		final FluidState source = Fluids.LAVA.getSource();
 		setStoredFluid(level, channelPos, source);
 
 		source.tick(level, channelPos, level.getBlockState(channelPos));
@@ -50,7 +50,7 @@ public final class LavaloggedFlowGameTest {
 		level.setBlock(sourcePos, Blocks.LAVA.defaultBlockState(), Block.UPDATE_ALL);
 		level.setBlock(sourcePos.below(), Blocks.STONE.defaultBlockState(), Block.UPDATE_ALL);
 		level.setBlock(outputPos.below(), Blocks.STONE.defaultBlockState(), Block.UPDATE_ALL);
-		final FluidState flowing = Fluids.FLOWING_LAVA.getFlowing(1, false);
+		final FluidState flowing = Fluids.LAVA.getFlowing(1);
 		setStoredFluid(level, channelPos, flowing);
 
 		flowing.tick(level, channelPos, level.getBlockState(channelPos));
@@ -70,7 +70,7 @@ public final class LavaloggedFlowGameTest {
 		level.setBlock(sourcePos.below(), Blocks.STONE.defaultBlockState(), Block.UPDATE_ALL);
 		level.setBlock(channelPos, channel(false, true), Block.UPDATE_ALL);
 
-		final FluidState initial = Fluids.FLOWING_LAVA.getFlowing(1, false);
+		final FluidState initial = Fluids.LAVA.getFlowing(1);
 		setStoredFluid(level, channelPos, initial);
 		initial.tick(level, channelPos, level.getBlockState(channelPos));
 
@@ -95,7 +95,7 @@ public final class LavaloggedFlowGameTest {
 		level.setBlock(outputPos.below(), Blocks.STONE.defaultBlockState(), Block.UPDATE_ALL);
 		level.setBlock(channelPos, channel(false, true), Block.UPDATE_ALL);
 
-		final FluidState source = Fluids.LAVA.getSource(false);
+		final FluidState source = Fluids.LAVA.getSource();
 		setStoredFluid(level, channelPos, source);
 		source.tick(level, channelPos, level.getBlockState(channelPos));
 
@@ -112,8 +112,8 @@ public final class LavaloggedFlowGameTest {
 		level.setBlock(targetPos.below(), Blocks.STONE.defaultBlockState(), Block.UPDATE_ALL);
 		level.setBlock(sourcePos, channel(false, true), Block.UPDATE_ALL);
 		level.setBlock(targetPos, channel(false, true), Block.UPDATE_ALL);
-		final FluidState source = Fluids.LAVA.getSource(false);
-		final FluidState target = Fluids.FLOWING_LAVA.getFlowing(1, false);
+		final FluidState source = Fluids.LAVA.getSource();
+		final FluidState target = Fluids.LAVA.getFlowing(1);
 		setStoredFluid(level, sourcePos, source);
 		setStoredFluid(level, targetPos, target);
 
@@ -133,8 +133,8 @@ public final class LavaloggedFlowGameTest {
 		final BlockPos targetPos = sourcePos.below();
 		level.setBlock(sourcePos, channel(false, true), Block.UPDATE_ALL);
 		level.setBlock(targetPos, channel(false, true), Block.UPDATE_ALL);
-		final FluidState source = Fluids.LAVA.getSource(false);
-		final FluidState target = Fluids.FLOWING_LAVA.getFlowing(1, false);
+		final FluidState source = Fluids.LAVA.getSource();
+		final FluidState target = Fluids.LAVA.getFlowing(1);
 		setStoredFluid(level, sourcePos, source);
 		setStoredFluid(level, targetPos, target);
 
@@ -156,7 +156,7 @@ public final class LavaloggedFlowGameTest {
 		level.setBlock(targetPos.below(), Blocks.STONE.defaultBlockState(), Block.UPDATE_ALL);
 		level.setBlock(sourcePos, channel(false, true), Block.UPDATE_ALL);
 		level.setBlock(targetPos, channel(false, true), Block.UPDATE_ALL);
-		final FluidState source = Fluids.LAVA.getSource(false);
+		final FluidState source = Fluids.LAVA.getSource();
 		setStoredFluid(level, sourcePos, source);
 		setStoredFluid(level, targetPos, source);
 
@@ -171,17 +171,17 @@ public final class LavaloggedFlowGameTest {
 		final ServerLevel level = helper.getLevel();
 		final BlockPos channelPos = absolute(helper, 3, 2, 3);
 		level.setBlock(channelPos, channel(false, true), Block.UPDATE_ALL);
-		final FluidState source = Fluids.LAVA.getSource(false);
-		final FluidState flowing = Fluids.FLOWING_LAVA.getFlowing(1, false);
+		final FluidState source = Fluids.LAVA.getSource();
+		final FluidState flowing = Fluids.LAVA.getFlowing(1);
 
 		setStoredFluid(level, channelPos, source);
 		helper.assertFalse(
-				source.canBeReplacedWith(level, channelPos, Fluids.LAVA, Direction.EAST),
+				source.canBeReplacedWith(level, channelPos, Fluids.LAVA.getSource(), Direction.EAST),
 				"Stored source lava must reject same-lava replacement"
 		);
 		setStoredFluid(level, channelPos, flowing);
 		helper.assertTrue(
-				flowing.canBeReplacedWith(level, channelPos, Fluids.LAVA, Direction.EAST),
+				flowing.canBeReplacedWith(level, channelPos, Fluids.LAVA.getSource(), Direction.EAST),
 				"Stored flowing lava must allow same-lava replacement"
 		);
 		helper.succeed();
@@ -286,7 +286,7 @@ public final class LavaloggedFlowGameTest {
 		final BlockPos sourcePos = absolute(helper, 2, 2, 3);
 		final BlockPos targetPos = sourcePos.east();
 		prepareSourceWithSingleOpening(level, sourcePos, targetPos, channel(true, false));
-		setStoredFluid(level, targetPos, Fluids.WATER.getSource(false));
+		setStoredFluid(level, targetPos, Fluids.WATER.getSource());
 
 		level.getFluidState(sourcePos).tick(level, sourcePos, level.getBlockState(sourcePos));
 
@@ -312,7 +312,7 @@ public final class LavaloggedFlowGameTest {
 				level.setBlock(sourcePos.relative(direction), Blocks.STONE.defaultBlockState(), Block.UPDATE_ALL);
 			}
 		}
-		setStoredFluid(level, targetPos, Fluids.LAVA.getSource(false));
+		setStoredFluid(level, targetPos, Fluids.LAVA.getSource());
 
 		level.getFluidState(sourcePos).tick(level, sourcePos, level.getBlockState(sourcePos));
 
@@ -338,9 +338,9 @@ public final class LavaloggedFlowGameTest {
 				level.setBlock(lavaPos.relative(direction), Blocks.STONE.defaultBlockState(), Block.UPDATE_ALL);
 			}
 		}
-		final FluidState lava = Fluids.LAVA.getSource(false);
+		final FluidState lava = Fluids.LAVA.getSource();
 		setStoredFluid(level, lavaPos, lava);
-		setStoredFluid(level, waterPos, Fluids.WATER.getSource(false));
+		setStoredFluid(level, waterPos, Fluids.WATER.getSource());
 
 		lava.tick(level, lavaPos, level.getBlockState(lavaPos));
 
@@ -366,7 +366,7 @@ public final class LavaloggedFlowGameTest {
 		level.setBlock(sideOutputPos.below(), Blocks.STONE.defaultBlockState(), Block.UPDATE_ALL);
 		level.setBlock(flowPos.north(), Blocks.STONE.defaultBlockState(), Block.UPDATE_ALL);
 		level.setBlock(flowPos.south(), Blocks.STONE.defaultBlockState(), Block.UPDATE_ALL);
-		final FluidState flowing = Fluids.FLOWING_LAVA.getFlowing(6, false);
+		final FluidState flowing = Fluids.LAVA.getFlowing(6);
 		setStoredFluid(level, flowPos, flowing);
 
 		flowing.tick(level, flowPos, level.getBlockState(flowPos));
@@ -386,7 +386,7 @@ public final class LavaloggedFlowGameTest {
 		closeHorizontalSides(level, channelPos, null);
 		level.setBlock(channelPos, channel(false, true), Block.UPDATE_ALL);
 
-		final FluidState flowing = Fluids.FLOWING_LAVA.getFlowing(1, false);
+		final FluidState flowing = Fluids.LAVA.getFlowing(1);
 		setStoredFluid(level, channelPos, flowing);
 		flowing.tick(level, channelPos, level.getBlockState(channelPos));
 
@@ -407,7 +407,7 @@ public final class LavaloggedFlowGameTest {
 		final ServerLevel level = helper.getLevel();
 		final BlockPos channelPos = absolute(helper, 3, 2, 3);
 		level.setBlock(channelPos, channel(false, true), Block.UPDATE_ALL);
-		final FluidState falling = Fluids.FLOWING_LAVA.getFlowing(8, true);
+		final FluidState falling = Fluids.LAVA.getFlowing(8);
 
 		setStoredFluid(level, channelPos, falling);
 
@@ -425,7 +425,7 @@ public final class LavaloggedFlowGameTest {
 		level.setBlock(sourcePos.below(), Blocks.STONE.defaultBlockState(), Block.UPDATE_ALL);
 		level.setBlock(channelPos, channel(true, false), Block.UPDATE_ALL);
 
-		final FluidState flowing = Fluids.FLOWING_WATER.getFlowing(1, false);
+		final FluidState flowing = Fluids.WATER.getFlowing(1);
 		setStoredFluid(level, channelPos, flowing);
 		flowing.tick(level, channelPos, level.getBlockState(channelPos));
 

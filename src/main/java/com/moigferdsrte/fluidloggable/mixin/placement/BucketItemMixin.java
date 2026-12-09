@@ -127,8 +127,8 @@ public abstract class BucketItemMixin extends Item {
             ((LevelExtension) level).fluidloggable$setFluid(
 					placementPos,
 					this.content == Fluids.LAVA
-							? Fluids.LAVA.getSource(false)
-							: Fluids.WATER.getSource(false),
+							? Fluids.LAVA.getSource()
+							: Fluids.WATER.getSource(),
                     Block.UPDATE_ALL | Fluidloggable.UPDATE_SCHEDULE_FLUID_TICK
             );
             this.playEmptySound(player, level, placementPos);

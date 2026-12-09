@@ -46,7 +46,7 @@ public abstract class LevelMixin implements LevelAccessor, AutoCloseable, LevelE
 		if ((flags & Block.UPDATE_MOVE_BY_PISTON) != 0) {
 			throw new IllegalArgumentException("Flag UPDATE_MOVE_BY_PISTON (0x40) is not permitted for fluid state updates");
 		}
-		if (!level.isInValidBounds(pos) || !level.isClientSide() && level.isDebug()) {
+		if (!level.isInValidBounds(pos) || !level.isClientSide() && level.getServer().getWorldData().isDebugWorld()) {
 			return false;
 		}
 
@@ -119,7 +119,7 @@ public abstract class LevelMixin implements LevelAccessor, AutoCloseable, LevelE
 		}
 
 		Level level = (Level)(Object)this;
-		if (!level.isInValidBounds(pos) || !level.isClientSide() && level.isDebug()) {
+		if (!level.isInValidBounds(pos) || !level.isClientSide() && level.getServer().getWorldData().isDebugWorld()) {
 			return blockState;
 		}
 

@@ -114,7 +114,7 @@ public class LevelChunkSectionMixin implements LevelChunkSectionExtension {
 
 		BlockState blockState = ((LevelChunkSection)(Object)this).getBlockState(sectionX, sectionY, sectionZ);
 		if (WaterloggableBlockSupport.isWaterlogged(blockState)) {
-			cir.setReturnValue(Fluids.WATER.getSource(false));
+			cir.setReturnValue(Fluids.WATER.getSource());
 		}
 	}
 

@@ -54,14 +54,14 @@ public final class TaggedFluidloggableBlockGameTest {
 		helper.assertFalse(dryState.getValue(WaterloggableBlockSupport.WATERLOGGED), "Configured blocks must default to dry water state");
 		helper.assertFalse(dryState.getValue(LavaloggableBlockSupport.LAVALOGGED), "Configured blocks must default to dry lava state");
 
-		final FluidState flowingWater = Fluids.FLOWING_WATER.getFlowing(4, false);
+		final FluidState flowingWater = Fluids.WATER.getFlowing(4);
 		((LevelExtension) level).fluidloggable$setFluid(pos, flowingWater, Block.UPDATE_ALL);
 		helper.assertTrue(level.getBlockState(pos).is(FluidloggedGameTestBootstrap.taggedBlock), "Water must preserve the block");
 		helper.assertTrue(level.getBlockState(pos).getValue(WaterloggableBlockSupport.WATERLOGGED), "Stored water must sync WATERLOGGED");
 		helper.assertFalse(level.getBlockState(pos).getValue(LavaloggableBlockSupport.LAVALOGGED), "Stored water must clear LAVALOGGED");
 		helper.assertTrue(level.getFluidState(pos) == flowingWater, "Tag block must retain the exact flowing water state");
 
-		final FluidState flowingLava = Fluids.FLOWING_LAVA.getFlowing(3, false);
+		final FluidState flowingLava = Fluids.LAVA.getFlowing(3);
 		((LevelExtension) level).fluidloggable$setFluid(pos, flowingLava, Block.UPDATE_ALL);
 		helper.assertTrue(level.getBlockState(pos).is(FluidloggedGameTestBootstrap.taggedBlock), "Lava must preserve the block");
 		helper.assertFalse(level.getBlockState(pos).getValue(WaterloggableBlockSupport.WATERLOGGED), "Stored lava must clear WATERLOGGED");

@@ -74,7 +74,7 @@ public final class FarmersDelightBlockGameTest {
 
 	@GameTest(maxTicks = 1)
 	public void placingTatamiPreservesFlowingWaterInHead(final GameTestHelper helper) {
-		final FluidState expected = Fluids.FLOWING_WATER.getFlowing(5, false);
+		final FluidState expected = Fluids.WATER.getFlowing(5);
 		final TatamiSetup setup = prepareTatami(helper, expected);
 
 		helper.assertTrue(

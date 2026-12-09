@@ -60,8 +60,8 @@ public final class DoorFlowGameTest {
 		final DoubleBlockHalf brokenHalf
 	) {
 		final DoorSetup setup = prepareDoor(helper, true);
-		final FluidState lowerFluid = Fluids.FLOWING_WATER.getFlowing(5, false);
-		final FluidState upperFluid = Fluids.WATER.getSource(false);
+		final FluidState lowerFluid = Fluids.WATER.getFlowing(5);
+		final FluidState upperFluid = Fluids.WATER.getSource();
 		final LevelExtension level = (LevelExtension)setup.level();
 		setup.level().setBlock(setup.sourcePos(), Blocks.STONE.defaultBlockState(), Block.UPDATE_ALL);
 		level.fluidloggable$setFluid(setup.lowerDoorPos(), lowerFluid, Block.UPDATE_ALL);

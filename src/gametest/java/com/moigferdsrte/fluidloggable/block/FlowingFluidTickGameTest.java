@@ -8,7 +8,6 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.material.FlowingFluid;
-import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.Fluids;
 
 public final class FlowingFluidTickGameTest {
@@ -41,17 +40,15 @@ public final class FlowingFluidTickGameTest {
 		level.setBlock(second.below(), Blocks.DIRT.defaultBlockState(), Block.UPDATE_ALL);
 		level.setBlock(first, container.defaultBlockState(), Block.UPDATE_ALL);
 		level.setBlock(second, container.defaultBlockState(), Block.UPDATE_ALL);
-		level.setBlock(first.west(), fluid.getSource(false).createLegacyBlock(), Block.UPDATE_ALL);
+		level.setBlock(first.west(), fluid.getSource().createLegacyBlock(), Block.UPDATE_ALL);
 		helper.runAtTickTime(settleTick, () -> {
 			for (BlockPos pos : new BlockPos[] {first, second}) {
 				helper.assertTrue(level.getBlockState(pos).is(container), "Flow must preserve the container");
-				helper.assertTrue(level.getFluidState(pos).getType().isSame(fluid), "Channel must remain filled");
+				helper.assertTrue(level.getFluidState(pos).getType() == fluid, "Channel must remain filled");
 				helper.assertFalse(level.getFluidState(pos).isSource(), "Channel must contain flowing fluid");
-				for (var type : new Fluid[] {fluid.getSource(), fluid.getFlowing()}) {
-					helper.assertFalse(level.getFluidTicks().hasScheduledTick(pos, type)
-							|| level.getFluidTicks().willTickThisTick(pos, type),
-							"Settled fluidlogged channel must not continually reschedule fluid ticks");
-				}
+				helper.assertFalse(level.getFluidTicks().hasScheduledTick(pos, fluid)
+						|| level.getFluidTicks().willTickThisTick(pos, fluid),
+						"Settled fluidlogged channel must not continually reschedule fluid ticks");
 			}
 			level.setBlock(first.west(), Blocks.STONE.defaultBlockState(), Block.UPDATE_ALL);
 		});
@@ -81,32 +78,32 @@ public final class FlowingFluidTickGameTest {
 
 	@GameTest(maxTicks = 1)
 	public void unsupportedWaterFlowDrainsToAir(final GameTestHelper helper) {
-		assertVanillaFlowTick(helper, Fluids.FLOWING_WATER, false);
+		assertVanillaFlowTick(helper, Fluids.WATER, false);
 	}
 
 	@GameTest(maxTicks = 1)
 	public void unsupportedLavaFlowDrainsToAir(final GameTestHelper helper) {
-		assertVanillaFlowTick(helper, Fluids.FLOWING_LAVA, false);
+		assertVanillaFlowTick(helper, Fluids.LAVA, false);
 	}
 
 	@GameTest(maxTicks = 1)
 	public void sourceNeighbourUpdatesVanillaWaterLevel(final GameTestHelper helper) {
-		assertVanillaFlowTick(helper, Fluids.FLOWING_WATER, true);
+		assertVanillaFlowTick(helper, Fluids.WATER, true);
 	}
 
 	@GameTest(maxTicks = 1)
 	public void sourceNeighbourUpdatesVanillaLavaLevel(final GameTestHelper helper) {
-		assertVanillaFlowTick(helper, Fluids.FLOWING_LAVA, true);
+		assertVanillaFlowTick(helper, Fluids.LAVA, true);
 	}
 
 	@GameTest(maxTicks = 1)
 	public void drainingStoredWaterPreservesContainingBlock(final GameTestHelper helper) {
-		assertStoredFlowDrains(helper, Fluids.FLOWING_WATER);
+		assertStoredFlowDrains(helper, Fluids.WATER);
 	}
 
 	@GameTest(maxTicks = 1)
 	public void drainingStoredLavaPreservesContainingBlock(final GameTestHelper helper) {
-		assertStoredFlowDrains(helper, Fluids.FLOWING_LAVA);
+		assertStoredFlowDrains(helper, Fluids.LAVA);
 	}
 
 	private static BlockPos prepareCell(final GameTestHelper helper) {
@@ -126,10 +123,10 @@ public final class FlowingFluidTickGameTest {
 	) {
 		final var level = helper.getLevel();
 		final BlockPos pos = prepareCell(helper);
-		final var initial = fluid.getFlowing(1, false);
+		final var initial = fluid.getFlowing(1);
 		level.setBlock(pos, initial.createLegacyBlock(), Block.UPDATE_ALL);
 		if (hasSource) {
-			level.setBlock(pos.west(), fluid.getSource(false).createLegacyBlock(), Block.UPDATE_ALL);
+			level.setBlock(pos.west(), fluid.getSource().createLegacyBlock(), Block.UPDATE_ALL);
 		}
 
 		// Exercise both setBlockAndUpdate calls, not the stored-fluid HEAD cancellation.
@@ -137,8 +134,9 @@ public final class FlowingFluidTickGameTest {
 
 		if (hasSource) {
 			final var result = level.getFluidState(pos);
-			helper.assertTrue(result.getType().isSame(fluid), "Vanilla flow must retain its fluid type");
+			helper.assertTrue(result.getType() == fluid, "Vanilla flow must retain its fluid type");
 			helper.assertTrue(result.getAmount() > initial.getAmount(), "Source neighbour must replenish vanilla flow");
+			helper.assertTrue(level.getFluidState(pos.west()).isSourceOfType(fluid), "The neighbour must remain a source of this fluid");
 			helper.assertTrue(
 					level.getBlockState(pos) == result.createLegacyBlock(),
 					"Vanilla block state must match the updated fluid level"
@@ -154,7 +152,7 @@ public final class FlowingFluidTickGameTest {
 		final var level = helper.getLevel();
 		final BlockPos pos = prepareCell(helper);
 		level.setBlock(pos, FluidloggedGameTestBootstrap.testBlock.defaultBlockState(), Block.UPDATE_ALL);
-		final var initial = fluid.getFlowing(1, false);
+		final var initial = fluid.getFlowing(1);
 		((LevelExtension) level).fluidloggable$setFluid(pos, initial, Block.UPDATE_ALL);
 
 		initial.tick(level, pos, level.getBlockState(pos));

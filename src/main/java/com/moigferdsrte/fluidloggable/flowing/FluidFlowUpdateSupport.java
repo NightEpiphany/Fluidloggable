@@ -12,7 +12,7 @@ public final class FluidFlowUpdateSupport {
 
 	/** An unchanged flow must not wake its neighbour again: adjacent containers can form a tick loop. */
 	public static boolean shouldReplaceStoredFluid(final FluidState current, final FluidState target) {
-		return current != target && (current.isEmpty() || current.getType().isSame(target.getType()));
+		return current != target && (current.isEmpty() || current.getType().equals(target.getType()));
 	}
 
 	public static void scheduleAdjacentFluidTicks(
@@ -33,7 +33,7 @@ public final class FluidFlowUpdateSupport {
 	}
 
 	private static boolean isSupportedFluid(final FluidState state) {
-		return state.getType().isSame(Fluids.WATER)
-				|| state.getType().isSame(Fluids.LAVA);
+		return state.getType().equals(Fluids.WATER)
+				|| state.getType().equals(Fluids.LAVA);
 	}
 }

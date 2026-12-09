@@ -35,7 +35,7 @@ public abstract class BlockLightEngineMixin {
 
 		final var fluidState = chunk.getFluidState(pos);
 		if (fluidState.is(FluidTags.LAVA)
-				&& fluidState.getType().isSame(Fluids.LAVA)
+				&& fluidState.getType() == Fluids.LAVA
 				&& FluidloggedBlockStateSupport.containsFluid(chunk, pos, state, Fluids.LAVA)) {
 			cir.setReturnValue(LavaFluid.LIGHT_EMISSION);
 		}

@@ -19,10 +19,10 @@ public abstract class BlockStateBaseMixin {
 	private void fluidloggable$configuredFluidPropertiesDefineFluid(final CallbackInfoReturnable<FluidState> cir) {
 		final BlockState state = (BlockState) (Object) this;
 		if (LavaloggableBlockSupport.isLavalogged(state)) {
-			cir.setReturnValue(Fluids.LAVA.getSource(false));
+			cir.setReturnValue(Fluids.LAVA.getSource());
 		} else if (ConfiguredFluidloggableBlockSupport.isConfigured(state)
 				&& WaterloggableBlockSupport.isWaterlogged(state)) {
-			cir.setReturnValue(Fluids.WATER.getSource(false));
+			cir.setReturnValue(Fluids.WATER.getSource());
 		}
 	}
 

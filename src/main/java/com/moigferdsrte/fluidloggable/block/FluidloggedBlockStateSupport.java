@@ -80,9 +80,9 @@ public final class FluidloggedBlockStateSupport {
 
 	public static FluidState getFluidState(final BlockState state, final FluidState fallback) {
 		if (LavaloggableBlockSupport.isLavalogged(state)) {
-			return Fluids.LAVA.getSource(false);
+			return Fluids.LAVA.getSource();
 		}
-		return WaterloggableBlockSupport.isWaterlogged(state) ? Fluids.WATER.getSource(false) : fallback;
+		return WaterloggableBlockSupport.isWaterlogged(state) ? Fluids.WATER.getSource() : fallback;
 	}
 
 	public static boolean canStoreFluid(final BlockState state, final Fluid fluid) {
@@ -244,7 +244,7 @@ public final class FluidloggedBlockStateSupport {
 	}
 
 	private static boolean isWater(final Fluid fluid) {
-		return fluid.isSame(Fluids.WATER);
+		return fluid.equals(Fluids.WATER);
 	}
 
 	private static boolean hasNativeFluidContainer(final BlockState state) {
@@ -253,6 +253,6 @@ public final class FluidloggedBlockStateSupport {
 	}
 
 	private static boolean isLava(final Fluid fluid) {
-		return fluid.isSame(Fluids.LAVA);
+		return fluid.equals(Fluids.LAVA);
 	}
 }

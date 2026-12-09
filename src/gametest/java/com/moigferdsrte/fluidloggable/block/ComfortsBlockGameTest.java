@@ -22,8 +22,8 @@ public final class ComfortsBlockGameTest {
 		assertBreakingSleepingBagPreservesExactFluids(
 				helper,
 				BedPart.FOOT,
-				Fluids.WATER.getSource(false),
-				Fluids.FLOWING_WATER.getFlowing(5, false)
+				Fluids.WATER.getSource(),
+				Fluids.WATER.getFlowing(5)
 		);
 	}
 
@@ -32,8 +32,8 @@ public final class ComfortsBlockGameTest {
 		assertBreakingSleepingBagPreservesExactFluids(
 				helper,
 				BedPart.HEAD,
-				Fluids.FLOWING_WATER.getFlowing(3, false),
-				Fluids.WATER.getSource(false)
+				Fluids.WATER.getFlowing(3),
+				Fluids.WATER.getSource()
 		);
 	}
 

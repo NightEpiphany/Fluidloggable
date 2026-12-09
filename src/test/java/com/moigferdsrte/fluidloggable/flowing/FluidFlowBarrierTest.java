@@ -26,7 +26,7 @@ class FluidFlowBarrierTest {
 		Bootstrap.bootStrap();
 	}
 
-	private static final FluidState SOURCE_WATER = Fluids.WATER.getSource(false);
+	private static final FluidState SOURCE_WATER = Fluids.WATER.getSource();
 
 	@Test
 	void firstCompleteSliceBlocksFluidBeforeItEnters() {
@@ -62,7 +62,7 @@ class FluidFlowBarrierTest {
 
 		assertEquals(
 				FlowingFluidBehavior.BLOCK,
-				behavior(Direction.EAST, slab, Fluids.FLOWING_WATER.getFlowing(4, false))
+				behavior(Direction.EAST, slab, Fluids.WATER.getFlowing(4))
 		);
 		assertEquals(FlowingFluidBehavior.PASS, behavior(Direction.EAST, slab, SOURCE_WATER));
 	}
@@ -74,7 +74,7 @@ class FluidFlowBarrierTest {
 		assertEquals(FlowingFluidBehavior.PASS, behavior(Direction.EAST, sideFacingTrapdoor, SOURCE_WATER));
 		assertEquals(
 				FlowingFluidBehavior.PASS,
-				behavior(Direction.EAST, sideFacingTrapdoor, Fluids.FLOWING_WATER.getFlowing(1, false))
+				behavior(Direction.EAST, sideFacingTrapdoor, Fluids.WATER.getFlowing(1))
 		);
 	}
 
@@ -106,10 +106,10 @@ class FluidFlowBarrierTest {
 	@Test
 	void fluidHeightUsesTwoPixelSteps() {
 		assertEquals(14, FluidFlowBarrier.fluidHeightPixels(SOURCE_WATER));
-		assertEquals(14, FluidFlowBarrier.fluidHeightPixels(Fluids.FLOWING_WATER.getFlowing(7, false)));
-		assertEquals(10, FluidFlowBarrier.fluidHeightPixels(Fluids.FLOWING_WATER.getFlowing(5, false)));
-		assertEquals(4, FluidFlowBarrier.fluidHeightPixels(Fluids.FLOWING_WATER.getFlowing(2, false)));
-		assertEquals(2, FluidFlowBarrier.fluidHeightPixels(Fluids.FLOWING_WATER.getFlowing(1, false)));
+		assertEquals(14, FluidFlowBarrier.fluidHeightPixels(Fluids.WATER.getFlowing(7)));
+		assertEquals(10, FluidFlowBarrier.fluidHeightPixels(Fluids.WATER.getFlowing(5)));
+		assertEquals(4, FluidFlowBarrier.fluidHeightPixels(Fluids.WATER.getFlowing(2)));
+		assertEquals(2, FluidFlowBarrier.fluidHeightPixels(Fluids.WATER.getFlowing(1)));
 	}
 
 	@Test
@@ -133,7 +133,7 @@ class FluidFlowBarrierTest {
 				EmptyBlockGetter.INSTANCE,
 				SOURCE_POS,
 				sourcePanelBehindFlow,
-				Fluids.FLOWING_WATER.getFlowing(7, false)
+				Fluids.WATER.getFlowing(7)
 		));
 		assertTrue(FluidFlowBarrier.blocksSourceExit(
 				true,

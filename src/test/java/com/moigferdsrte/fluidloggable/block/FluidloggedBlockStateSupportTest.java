@@ -48,7 +48,7 @@ class FluidloggedBlockStateSupportTest {
 	@Test
 	void effectiveFluidPrefersLavaOverWater() {
 		assertSame(
-				Fluids.LAVA.getSource(false),
+				Fluids.LAVA.getSource(),
 				FluidloggedBlockStateSupport.getFluidState(state(true, true), Fluids.EMPTY.defaultFluidState())
 		);
 	}
@@ -57,11 +57,11 @@ class FluidloggedBlockStateSupportTest {
 	void withFluidSelectsExactlyOneProperty() {
 		assertEquals(
 				state(true, false),
-				FluidloggedBlockStateSupport.withFluid(state(false, false), Fluids.WATER.getSource(false))
+				FluidloggedBlockStateSupport.withFluid(state(false, false), Fluids.WATER.getSource())
 		);
 		assertEquals(
 				state(false, true),
-				FluidloggedBlockStateSupport.withFluid(state(true, false), Fluids.LAVA.getSource(false))
+				FluidloggedBlockStateSupport.withFluid(state(true, false), Fluids.LAVA.getSource())
 		);
 		assertEquals(
 				state(false, false),
@@ -69,11 +69,11 @@ class FluidloggedBlockStateSupportTest {
 		);
 		assertEquals(
 				state(true, false),
-				FluidloggedBlockStateSupport.withFluid(state(false, false), Fluids.FLOWING_WATER.defaultFluidState())
+				FluidloggedBlockStateSupport.withFluid(state(false, false), Fluids.WATER.getFlowing(5))
 		);
 		assertEquals(
 				state(false, true),
-				FluidloggedBlockStateSupport.withFluid(state(false, false), Fluids.FLOWING_LAVA.defaultFluidState())
+				FluidloggedBlockStateSupport.withFluid(state(false, false), Fluids.LAVA.getFlowing(4))
 		);
 	}
 
@@ -99,23 +99,19 @@ class FluidloggedBlockStateSupportTest {
 		assertTrue(FluidloggedBlockStateSupport.containsFluid(state(true, false), Fluids.WATER));
 		assertTrue(FluidloggedBlockStateSupport.containsFluid(state(false, true), Fluids.LAVA));
 		assertFalse(FluidloggedBlockStateSupport.containsFluid(state(true, true), Fluids.WATER));
-		assertTrue(FluidloggedBlockStateSupport.containsFluid(state(true, false), Fluids.FLOWING_WATER));
-		assertTrue(FluidloggedBlockStateSupport.canStoreFluid(state(false, false), Fluids.FLOWING_LAVA));
 	}
 
 	@Test
 	void recognizesOnlySupportedVanillaFluidFamilies() {
 		assertTrue(FluidloggedBlockStateSupport.isSupportedFluid(Fluids.WATER));
-		assertTrue(FluidloggedBlockStateSupport.isSupportedFluid(Fluids.FLOWING_WATER));
 		assertTrue(FluidloggedBlockStateSupport.isSupportedFluid(Fluids.LAVA));
-		assertTrue(FluidloggedBlockStateSupport.isSupportedFluid(Fluids.FLOWING_LAVA));
 		assertFalse(FluidloggedBlockStateSupport.isSupportedFluid(Fluids.EMPTY));
 	}
 
 	@Test
 	void selectsExactStoredFluidForRenderingOnlyWhenStateContainsIt() {
-		final FluidState flowingLava = Fluids.FLOWING_LAVA.getFlowing(3, false);
-		final FluidState flowingWater = Fluids.FLOWING_WATER.getFlowing(5, true);
+		final FluidState flowingLava = Fluids.LAVA.getFlowing(3);
+		final FluidState flowingWater = Fluids.WATER.getFlowing(5);
 		final FluidState empty = Fluids.EMPTY.defaultFluidState();
 
 		assertSame(
@@ -135,13 +131,13 @@ class FluidloggedBlockStateSupportTest {
 	@Test
 	void detectsOnlyChangesAcrossTheLavaLightBoundary() {
 		final FluidState empty = Fluids.EMPTY.defaultFluidState();
-		final FluidState sourceLava = Fluids.LAVA.getSource(false);
-		final FluidState flowingLava = Fluids.FLOWING_LAVA.getFlowing(3, false);
+		final FluidState sourceLava = Fluids.LAVA.getSource();
+		final FluidState flowingLava = Fluids.LAVA.getFlowing(3);
 
 		assertTrue(FluidloggedBlockStateSupport.hasDifferentLightEmission(empty, sourceLava));
 		assertTrue(FluidloggedBlockStateSupport.hasDifferentLightEmission(sourceLava, empty));
 		assertFalse(FluidloggedBlockStateSupport.hasDifferentLightEmission(sourceLava, flowingLava));
-		assertFalse(FluidloggedBlockStateSupport.hasDifferentLightEmission(empty, Fluids.WATER.getSource(false)));
+		assertFalse(FluidloggedBlockStateSupport.hasDifferentLightEmission(empty, Fluids.WATER.getSource()));
 	}
 
 	@Test

@@ -21,17 +21,17 @@ public abstract class WaterFluidMixin {
 		final FluidState state,
 		final BlockGetter level,
 		final BlockPos pos,
-		final Fluid other,
+		final FluidState other,
 		final Direction direction,
 		final CallbackInfoReturnable<Boolean> cir
 	) {
-		if (WaterloggableBlockSupport.isWaterlogged(level.getBlockState(pos)) && fluidloggable$isSameWater(state.getType()) && fluidloggable$isSameWater(other)) {
+		if (WaterloggableBlockSupport.isWaterlogged(level.getBlockState(pos)) && fluidloggable$isSameWater(state.getType()) && fluidloggable$isSameWater(other.getType())) {
 			cir.setReturnValue(true);
 		}
 	}
 
 	@Unique
 	private static boolean fluidloggable$isSameWater(final Fluid fluid) {
-		return fluid.isSame(Fluids.WATER);
+		return fluid == Fluids.WATER;
 	}
 }

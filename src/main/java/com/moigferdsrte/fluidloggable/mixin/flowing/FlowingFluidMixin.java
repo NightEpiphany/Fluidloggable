@@ -29,10 +29,15 @@ import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
+@SuppressWarnings("NameDoesntMatchTargetClass")
 @Mixin(FlowingFluid.class)
-public abstract class FlowingFluidMixin {
+public abstract class FlowingFluidMixin extends Fluid {
 	@Unique
 	private BlockPos fluidloggable$lastCheckedFluidPos;
+
+	protected FlowingFluidMixin(Properties properties) {
+		super(properties);
+	}
 
 	@Shadow
 	private static boolean canPassThroughWall(
@@ -50,7 +55,7 @@ public abstract class FlowingFluidMixin {
 	private static native boolean canHoldAnyFluid(final BlockState state);
 
 	@Shadow
-	private static native boolean canHoldFluid(final BlockGetter level, final BlockPos pos, final BlockState state, final Fluid newFluid);
+	private static native boolean canHoldFluid(final BlockGetter level, final BlockPos pos, final BlockState state, final FluidState newFluid);
 
 	@Shadow
 	protected abstract FluidState getNewLiquid(ServerLevel level, BlockPos pos, BlockState state);
@@ -60,9 +65,6 @@ public abstract class FlowingFluidMixin {
 
 	@Shadow
 	protected abstract void spread(ServerLevel level, BlockPos pos, BlockState state, FluidState fluidState);
-
-	@Shadow
-	public abstract Fluid getFlowing();
 
 	@Inject(method = "canMaybePassThrough", at = @At("HEAD"), cancellable = true)
 	private void fluidloggable$letStoredFluidPassThroughFluidloggedBlocks(
@@ -75,17 +77,16 @@ public abstract class FlowingFluidMixin {
 		final FluidState testFluidState,
 		final CallbackInfoReturnable<Boolean> cir
 	) {
-		final Fluid runningFluid = (Fluid) (Object) this;
-		if (!FluidloggedBlockStateSupport.isSupportedFluid(runningFluid)) {
+		if (!FluidloggedBlockStateSupport.isSupportedFluid(this)) {
 			return;
 		}
 
-		final boolean sourceContainsRunningFluid = fluidloggable$containsStoredFluid(level, sourcePos, sourceState, runningFluid);
+		final boolean sourceContainsRunningFluid = fluidloggable$containsStoredFluid(level, sourcePos, sourceState, this);
 		final boolean targetCanStoreRunningFluid = FluidloggedBlockStateSupport.canStoreFluid(
 				level,
 				testPos,
 				testState,
-				runningFluid
+				this
 		);
 		final FluidState exactTargetFluidState = level.getFluidState(testPos);
 		final boolean targetContainsStoredFluid = fluidloggable$containsStoredFluid(
@@ -99,7 +100,7 @@ public abstract class FlowingFluidMixin {
 		}
 
 		final boolean targetIsRunningSource = exactTargetFluidState.isSource()
-				&& exactTargetFluidState.getType().isSame(runningFluid);
+				&& exactTargetFluidState.getType() == this;
 		cir.setReturnValue(
 				!targetIsRunningSource
 						&& (targetCanStoreRunningFluid || targetContainsStoredFluid || canHoldAnyFluid(testState))
@@ -119,9 +120,10 @@ public abstract class FlowingFluidMixin {
 		final BlockGetter level,
 		final BlockPos pos,
 		final BlockState state,
-		final Fluid newFluid,
+		final FluidState newFluidState,
 		final CallbackInfoReturnable<Boolean> cir
 	) {
+		final Fluid newFluid = newFluidState.getType();
 		if (FluidloggedBlockStateSupport.isSupportedFluid(newFluid)
 				&& FluidloggedBlockStateSupport.canStoreFluid(level, pos, state, newFluid)) {
 			cir.setReturnValue(true);
@@ -133,9 +135,10 @@ public abstract class FlowingFluidMixin {
 		final BlockGetter level,
 		final BlockPos pos,
 		final BlockState state,
-		final Fluid fluid,
+		final FluidState fluidState,
 		final CallbackInfoReturnable<Boolean> cir
 	) {
+		final Fluid fluid = fluidState.getType();
 		if (FluidloggedBlockStateSupport.isSupportedFluid(fluid)
 				&& FluidloggedBlockStateSupport.canStoreFluid(level, pos, state, fluid)) {
 			cir.setReturnValue(true);
@@ -302,7 +305,8 @@ public abstract class FlowingFluidMixin {
 		return level.getFluidState(this.fluidloggable$lastCheckedFluidPos);
 	}
 
-	@Inject(method = "isWaterHole", at = @At("HEAD"), cancellable = true)
+	@SuppressWarnings("DataFlowIssue")
+    @Inject(method = "isWaterHole", at = @At("HEAD"), cancellable = true)
 	private void fluidloggable$checkStoredFluidWaterHole(
 		final BlockGetter level,
 		final BlockPos topPos,
@@ -311,9 +315,8 @@ public abstract class FlowingFluidMixin {
 		final BlockState bottomState,
 		final CallbackInfoReturnable<Boolean> cir
 	) {
-		final Fluid runningFluid = (Fluid)(Object)this;
-		if (!fluidloggable$isPassableFluidContainer(level, topPos, topState, runningFluid)
-				&& !fluidloggable$isPassableFluidContainer(level, bottomPos, bottomState, runningFluid)) {
+		if (!fluidloggable$isPassableFluidContainer(level, topPos, topState, this)
+				&& !fluidloggable$isPassableFluidContainer(level, bottomPos, bottomState, this)) {
 			return;
 		}
 
@@ -327,14 +330,14 @@ public abstract class FlowingFluidMixin {
 						bottomPos,
 						bottomState
 				)
-						&& (storedFluid.getType().isSame(runningFluid)
+						&& (storedFluid.getType() == this
 								|| FluidloggedBlockStateSupport.canStoreFluid(
 										level,
 										bottomPos,
 										bottomState,
-										this.getFlowing()
+										this
 								)
-								|| canHoldFluid(level, bottomPos, bottomState, this.getFlowing()))
+								|| canHoldFluid(level, bottomPos, bottomState, ((FlowingFluid)(Object)this).getFlowing(8)))
 		);
 	}
 
@@ -358,13 +361,11 @@ public abstract class FlowingFluidMixin {
 		)) {
 			return false;
 		}
-
-		final Fluid runningFluid = (Fluid)(Object)this;
 		final BlockState effectiveSourceState = fluidloggable$isPassableFluidContainer(
 				level,
 				sourcePos,
 				sourceState,
-				runningFluid
+				this
 		)
 				? Blocks.AIR.defaultBlockState()
 				: sourceState;
@@ -372,7 +373,7 @@ public abstract class FlowingFluidMixin {
 				level,
 				targetPos,
 				targetState,
-				runningFluid
+				this
 		)
 				? Blocks.AIR.defaultBlockState()
 				: targetState;
@@ -418,7 +419,7 @@ public abstract class FlowingFluidMixin {
 	) {
 		return FluidloggedBlockStateSupport.isSupportedFluid(fluid)
 				&& FluidloggedBlockStateSupport.containsFluid(level, pos, state, fluid)
-				&& level.getFluidState(pos).getType().isSame(fluid);
+				&& level.getFluidState(pos).getType() == fluid;
 	}
 
 }

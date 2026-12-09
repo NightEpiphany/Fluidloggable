@@ -29,7 +29,7 @@ public final class WaterloggableBlockSupport {
 	}
 
 	public static FluidState getFluidState(final BlockState state, final FluidState fallback) {
-		return isWaterlogged(state) ? Fluids.WATER.getSource(false) : fallback;
+		return isWaterlogged(state) ? Fluids.WATER.getSource() : fallback;
 	}
 
 	public static boolean isWaterlogged(final BlockState state) {

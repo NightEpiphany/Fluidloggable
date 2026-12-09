@@ -37,11 +37,11 @@ dependencies {
 	implementation("maven.modrinth:modmenu:${providers.gradleProperty("modmenu_version").get()}")
 	implementation("maven.modrinth:cloth-config:${providers.gradleProperty("cloth_config_version").get()}")
 	// Sodium
-	implementation("maven.modrinth:AANobbMI:g6ju16VJ")
+	implementation("maven.modrinth:AANobbMI:Q5eO2uNw")
 	// Lithium
-	implementation("maven.modrinth:gvQqBUqZ:xS0Q8LSi")
+	implementation("maven.modrinth:gvQqBUqZ:TeGISspc")
 	compileOnly("maven.modrinth:ox3rDp1B:4pyW4Uba")
-	compileOnly("maven.modrinth:create-fly:26.3-6.0.9-2")
+	compileOnly("maven.modrinth:create-fly:26.3-6.0.9-3")
 	compileOnly("curse.maven:createfly-copycats-port-1569572:9605184")
 	// Fabric API. This is technically optional, but you probably want it anyway.
 	implementation("net.fabricmc.fabric-api:fabric-api:${providers.gradleProperty("fabric_api_version").get()}")
@@ -53,12 +53,12 @@ dependencies {
 	testImplementation("org.junit.jupiter:junit-jupiter")
 	testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 	// Kaleidoscope series
-	implementation ("maven.modrinth:kaleidoscope-cookery-refabricated:${providers.gradleProperty("kaleidoscope_cookery_version").get()}-fabric+mc${providers.gradleProperty("minecraft_version").get()}")
+	/*implementation ("maven.modrinth:kaleidoscope-cookery-refabricated:${providers.gradleProperty("kaleidoscope_cookery_version").get()}-fabric+mc${providers.gradleProperty("minecraft_version").get()}")
 	implementation ("maven.modrinth:kaleidoscope-tavern-refabricated:${providers.gradleProperty("kaleidoscope_tavern_version").get()}-fabric+mc${providers.gradleProperty("minecraft_version").get()}")
 	implementation ("maven.modrinth:kaleidoscope-nether-refabricated:${providers.gradleProperty("kaleidoscope_nether_version").get()}-fabric+mc${providers.gradleProperty("minecraft_version").get()}")
 	implementation ("maven.modrinth:kaleidoscope-end-refabricated:${providers.gradleProperty("kaleidoscope_end_version").get()}-fabric+mc${providers.gradleProperty("minecraft_version").get()}")
-	implementation("curse.maven:kaleidoscopechinesefood-refabricated-1674961:9606316")
-	implementation("curse.maven:kaleidoscope-world-liquor-refabricated-1693193:9381306")
+	implementation ("curse.maven:kaleidoscopechinesefood-refabricated-1674961:9606316")
+	implementation ("curse.maven:kaleidoscope-world-liquor-refabricated-1693193:9381306")*/
 	implementation("fuzs.forgeconfigapiport:forgeconfigapiport-fabric:${providers.gradleProperty("forge_config_api_version").get()}")
 }
 

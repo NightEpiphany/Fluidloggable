@@ -22,8 +22,8 @@ public final class FluidloggableClientGameTest implements FabricClientGameTest {
 				level.setBlock(pos, Blocks.TORCH.defaultBlockState(), Block.UPDATE_ALL);
 				level.setBlock(lavaPos, Blocks.TORCH.defaultBlockState(), Block.UPDATE_ALL);
 				final var fluids = (LevelExtension) level;
-				fluids.fluidloggable$setFluid(pos, Fluids.WATER.getSource(false), Block.UPDATE_ALL);
-				fluids.fluidloggable$setFluid(lavaPos, Fluids.LAVA.getSource(false), Block.UPDATE_ALL);
+				fluids.fluidloggable$setFluid(pos, Fluids.WATER.getSource(), Block.UPDATE_ALL);
+				fluids.fluidloggable$setFluid(lavaPos, Fluids.LAVA.getSource(), Block.UPDATE_ALL);
 				return pos;
 			});
 			final var lavaPos = waterPos.east(3);

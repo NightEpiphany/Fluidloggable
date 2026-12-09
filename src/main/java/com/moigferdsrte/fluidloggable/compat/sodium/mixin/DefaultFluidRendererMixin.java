@@ -30,7 +30,7 @@ public class DefaultFluidRendererMixin {
 		final BlockPos selfPos,
 		final net.minecraft.core.Direction facing
 	) {
-		return fluidloggable$getNeighborFluidState(view, selfPos, facing).getType().isSame(fluid.getType());
+		return fluidloggable$getNeighborFluidState(view, selfPos, facing).getType().equals(fluid.getType());
 	}
 
 	@Redirect(
