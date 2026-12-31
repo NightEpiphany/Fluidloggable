@@ -5,7 +5,6 @@ import com.moigferdsrte.fluidloggable.block.FluidloggedBlockStateSupport;
 import com.moigferdsrte.fluidloggable.extension.LevelExtension;
 import com.moigferdsrte.fluidloggable.placement.DoubleHeightFluidPlacementSupport;
 import net.minecraft.core.BlockPos;
-import net.minecraft.tags.FluidTags;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.context.BlockPlaceContext;
@@ -46,7 +45,7 @@ public abstract class BlockItemMixin {
 		}
 
 		BlockState placedState = level.getBlockState(pos);
-		if ((previousFluid.is(FluidTags.WATER) || previousFluid.is(FluidTags.LAVA))
+		if (!previousFluid.isEmpty()
 				&& FluidloggedBlockStateSupport.canStoreFluid(level, pos, placedState, previousFluid.getType())) {
 			((LevelExtension)level).fluidloggable$setFluid(pos, previousFluid, Block.UPDATE_ALL | Fluidloggable.UPDATE_SCHEDULE_FLUID_TICK);
 		}

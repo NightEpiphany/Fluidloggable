@@ -1,7 +1,6 @@
 package com.moigferdsrte.fluidloggable.block;
 
 import net.minecraft.core.BlockPos;
-import net.minecraft.tags.FluidTags;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelReader;
@@ -21,7 +20,7 @@ public final class WaterloggableBlockSupport {
 	public static BlockState withPlacementWater(final BlockState state, final BlockPlaceContext context) {
 		return state == null || !state.hasProperty(WATERLOGGED)
 				? state
-				: state.setValue(WATERLOGGED, context.getLevel().getFluidState(context.getClickedPos()).is(FluidTags.WATER));
+				: state.setValue(WATERLOGGED, context.getLevel().getFluidState(context.getClickedPos()).getType() == Fluids.WATER);
 	}
 
 	public static BlockState preserveWaterlogged(final BlockState oldState, final BlockState newState) {
@@ -33,7 +32,7 @@ public final class WaterloggableBlockSupport {
 	}
 
 	public static boolean isWaterlogged(final BlockState state) {
-		return state.hasProperty(WATERLOGGED) && state.getValue(WATERLOGGED);
+		return state.getValueOrElse(WATERLOGGED, false);
 	}
 
 	public static boolean canStoreWater(final BlockState state) {

@@ -4,11 +4,10 @@ import com.moigferdsrte.fluidloggable.Fluidloggable;
 import com.moigferdsrte.fluidloggable.block.FluidloggedBlockStateSupport;
 import com.moigferdsrte.fluidloggable.extension.LevelChunkExtension;
 import com.moigferdsrte.fluidloggable.extension.LevelExtension;
-import com.moigferdsrte.fluidloggable.network.ClientboundFluidUpdatePacket;
+import com.moigferdsrte.fluidloggable.flowing.FluidFlowUpdateSupport;
+import com.moigferdsrte.fluidloggable.network.ClientFluidUpdatePacket;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
-import net.minecraft.core.SectionPos;
 import net.minecraft.server.level.FullChunkStatus;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -18,7 +17,6 @@ import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
-import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.FluidState;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -28,12 +26,6 @@ import org.spongepowered.asm.mixin.injection.ModifyVariable;
 
 @Mixin(Level.class)
 public abstract class LevelMixin implements LevelAccessor, AutoCloseable, LevelExtension {
-	@Unique
-	private boolean fluidloggable$syncingFluidloggedState;
-
-	@Shadow
-	public abstract LevelChunk getChunkAt(BlockPos pos);
-
 	@Shadow
 	public abstract void setBlocksDirty(BlockPos pos, BlockState oldState, BlockState newState);
 
@@ -50,36 +42,49 @@ public abstract class LevelMixin implements LevelAccessor, AutoCloseable, LevelE
 			return false;
 		}
 
-		LevelChunk chunk = level.getChunkAt(pos);
-		FluidState previous = ((LevelChunkExtension)chunk).fluidloggable$setFluidState(pos, fluidState);
-		final boolean fluidChanged = previous != null;
-
-		BlockState blockState = level.getBlockState(pos);
-		BlockState syncedBlockState = FluidloggedBlockStateSupport.withFluid(blockState, fluidState);
-		final boolean blockStateChanged = syncedBlockState != blockState;
-		if (blockStateChanged) {
-			this.fluidloggable$syncingFluidloggedState = true;
-			try {
-				level.setBlock(pos, syncedBlockState, flags & ~Fluidloggable.UPDATE_SCHEDULE_FLUID_TICK, maxUpdateDepth);
-			} finally {
-				this.fluidloggable$syncingFluidloggedState = false;
-			}
-			blockState = level.getBlockState(pos);
+		final LevelChunk chunk = level.getChunkAt(pos);
+		final BlockState blockState = chunk.getBlockState(pos);
+		// A client may receive the exact fluid before the vanilla block update for its host.
+		if (!level.isClientSide() && !fluidState.isEmpty()
+				&& !FluidloggedBlockStateSupport.canStoreFluid(level, pos, blockState, fluidState.getType())) {
+			return false;
 		}
 
-		if (!fluidChanged) {
-			if ((flags & Fluidloggable.UPDATE_SCHEDULE_FLUID_TICK) != 0 && !fluidState.isEmpty()) {
-				fluidloggable$scheduleFluidTickAt(level, pos);
+		final BlockState synced = FluidloggedBlockStateSupport.withFluid(blockState, fluidState);
+		final boolean markerChanged = synced != blockState;
+		final LevelChunkExtension storage = (LevelChunkExtension) chunk;
+		final FluidState previous = storage.fluidloggable$setFluidState(pos, fluidState);
+		final int blockFlags = flags & ~Fluidloggable.UPDATE_SCHEDULE_FLUID_TICK;
+		if (markerChanged && !level.setBlock(pos, synced, blockFlags, maxUpdateDepth)) {
+			if (previous != null) {
+				storage.fluidloggable$setFluidState(pos, previous);
 			}
-			return blockStateChanged;
+			return false;
+		}
+
+		// A marker change already ran vanilla notifications and LevelChunk's tick scheduling.
+		if (!markerChanged && level instanceof ServerLevel serverLevel
+				&& (flags & Fluidloggable.UPDATE_SCHEDULE_FLUID_TICK) != 0 && !fluidState.isEmpty()) {
+			serverLevel.scheduleTick(pos, fluidState.getType(), fluidState.getType().getTickDelay(level));
+		}
+		if (previous == null) {
+			return markerChanged;
+		}
+
+		if ((flags & Block.UPDATE_CLIENTS) != 0 && level instanceof ServerLevel serverLevel
+				&& chunk.getFullStatus() != null && chunk.getFullStatus().isOrAfter(FullChunkStatus.BLOCK_TICKING)) {
+			// A nested neighbour update can replace or drain this block during setBlock.
+			if (!markerChanged || chunk.getFluidState(pos) == fluidState) {
+				fluidloggable$sendFluidUpdated(serverLevel, chunk.getPos(), pos, fluidState);
+			}
+		}
+		if (markerChanged) {
+			return true;
 		}
 
 		this.setBlocksDirty(pos, blockState, blockState);
-
-		if ((flags & Block.UPDATE_CLIENTS) != 0
-			&& (!level.isClientSide() || (flags & Block.UPDATE_INVISIBLE) == 0)
-			&& (level.isClientSide() || chunk.getFullStatus() != null && chunk.getFullStatus().isOrAfter(FullChunkStatus.BLOCK_TICKING))) {
-			this.fluidloggable$sendFluidUpdated(pos, fluidState, flags);
+		if (level.isClientSide() && (flags & Block.UPDATE_CLIENTS) != 0 && (flags & Block.UPDATE_INVISIBLE) == 0) {
+			this.sendBlockUpdated(pos, blockState, blockState, blockFlags);
 		}
 
 		if ((flags & Block.UPDATE_NEIGHBORS) != 0) {
@@ -89,14 +94,12 @@ public abstract class LevelMixin implements LevelAccessor, AutoCloseable, LevelE
 			}
 		}
 
-		if ((flags & Fluidloggable.UPDATE_SCHEDULE_FLUID_TICK) != 0 && !fluidState.isEmpty()) {
-			fluidloggable$scheduleFluidTickAt(level, pos);
+		if (level instanceof ServerLevel serverLevel) {
+			FluidFlowUpdateSupport.scheduleNeighbouringFluidTicks(serverLevel, pos);
 		}
 
-		fluidloggable$scheduleNeighbouringFluidTicks(level, pos);
-
 		if ((flags & Block.UPDATE_KNOWN_SHAPE) == 0 && maxUpdateDepth > 0) {
-			int neighbourUpdateFlags = flags & -34;
+			int neighbourUpdateFlags = blockFlags & ~(Block.UPDATE_NEIGHBORS | Block.UPDATE_SUPPRESS_DROPS);
 			blockState.updateIndirectNeighbourShapes(level, pos, neighbourUpdateFlags, maxUpdateDepth - 1);
 			blockState.updateNeighbourShapes(level, pos, neighbourUpdateFlags, maxUpdateDepth - 1);
 			blockState.updateIndirectNeighbourShapes(level, pos, neighbourUpdateFlags, maxUpdateDepth - 1);
@@ -110,35 +113,32 @@ public abstract class LevelMixin implements LevelAccessor, AutoCloseable, LevelE
 			at = @At("HEAD"),
 			argsOnly = true,
 			name = "blockState")
-	private BlockState fluidloggable$preserveFluidWhenUpdatingWaterloggableBlock(
+	private BlockState fluidloggable$preserveStoredFluid(
 		final BlockState blockState,
 		final BlockPos pos
 	) {
-		if (this.fluidloggable$syncingFluidloggedState) {
-			return blockState;
-		}
-
 		Level level = (Level)(Object)this;
 		if (!level.isInValidBounds(pos) || !level.isClientSide() && level.getServer().getWorldData().isDebugWorld()) {
 			return blockState;
 		}
 
-		BlockState oldState = level.getBlockState(pos);
-		FluidState oldFluid = level.getFluidState(pos);
-		if (oldFluid.isEmpty()
-				|| !FluidloggedBlockStateSupport.containsFluid(level, pos, oldState, oldFluid.getType())) {
+		final BlockState oldState = level.getBlockState(pos);
+		if (!FluidloggedBlockStateSupport.hasFluid(oldState)) {
 			return blockState;
 		}
 
-		if (FluidloggedBlockStateSupport.canStoreFluid(level, pos, blockState, oldFluid.getType())
-				&& FluidloggedBlockStateSupport.hasNonFluidloggedStateChange(oldState, blockState)) {
-			return FluidloggedBlockStateSupport.preserveFluidlogged(oldState, blockState);
+		final FluidState oldFluid = level.getFluidState(pos);
+		if (oldFluid.isEmpty() || !FluidloggedBlockStateSupport.matchesFluidProperty(oldState, oldFluid.getType())) {
+			return blockState;
 		}
-
 		if (blockState.isAir()) {
 			return oldFluid.createLegacyBlock();
 		}
-
+		if (FluidloggedBlockStateSupport.canStoreFluid(level, pos, blockState, oldFluid.getType())) {
+			final BlockState preserved = FluidloggedBlockStateSupport.preserveFluidlogged(oldState, blockState);
+			// A change confined to fluid properties is an explicit fill or drain.
+			return preserved == oldState ? blockState : preserved;
+		}
 		return blockState;
 	}
 
@@ -161,32 +161,14 @@ public abstract class LevelMixin implements LevelAccessor, AutoCloseable, LevelE
 	}
 
 	@Unique
-    private void fluidloggable$sendFluidUpdated(final BlockPos pos, final FluidState fluidState, final int flags) {
-		Level level = (Level)(Object)this;
-		if (level instanceof ServerLevel serverLevel) {
-			ClientboundFluidUpdatePacket packet = new ClientboundFluidUpdatePacket(pos, fluidState);
-			ChunkPos chunkPos = new ChunkPos(SectionPos.blockToSectionCoord(pos.getX()), SectionPos.blockToSectionCoord(pos.getZ()));
-			for (ServerPlayer player : serverLevel.getChunkSource().chunkMap.getPlayers(chunkPos, false)) {
+	private static void fluidloggable$sendFluidUpdated(final ServerLevel level, final ChunkPos chunkPos,
+			final BlockPos pos, final FluidState fluidState) {
+		final var players = level.getChunkSource().chunkMap.getPlayers(chunkPos, false);
+		if (!players.isEmpty()) {
+			final var packet = new ClientFluidUpdatePacket(pos.immutable(), fluidState);
+			for (ServerPlayer player : players) {
 				ServerPlayNetworking.send(player, packet);
 			}
-		} else {
-			this.sendBlockUpdated(pos, level.getBlockState(pos), level.getBlockState(pos), flags);
-		}
-	}
-
-	@Unique
-    private static void fluidloggable$scheduleNeighbouringFluidTicks(final Level level, final BlockPos pos) {
-		for (Direction direction : Direction.values()) {
-			fluidloggable$scheduleFluidTickAt(level, pos.relative(direction));
-		}
-	}
-
-	@Unique
-    private static void fluidloggable$scheduleFluidTickAt(final Level level, final BlockPos pos) {
-		FluidState fluidState = level.getFluidState(pos);
-		if (!fluidState.isEmpty()) {
-			Fluid fluid = fluidState.getType();
-			level.scheduleTick(pos, fluid, fluid.getTickDelay(level));
 		}
 	}
 }

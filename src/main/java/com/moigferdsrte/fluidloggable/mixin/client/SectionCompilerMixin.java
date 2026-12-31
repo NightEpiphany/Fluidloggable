@@ -1,11 +1,10 @@
 package com.moigferdsrte.fluidloggable.mixin.client;
 
 import com.llamalad7.mixinextras.sugar.Local;
-import net.minecraft.client.renderer.SectionBufferBuilderPack;
+import com.moigferdsrte.fluidloggable.block.FluidloggedBlockStateSupport;
 import net.minecraft.client.renderer.chunk.RenderSectionRegion;
 import net.minecraft.client.renderer.chunk.SectionCompiler;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.SectionPos;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.FluidState;
 import org.spongepowered.asm.mixin.Mixin;
@@ -23,6 +22,6 @@ public abstract class SectionCompilerMixin {
 		@Local(argsOnly = true, name = "region") final RenderSectionRegion region,
 		@Local(name = "pos") final BlockPos pos
 	) {
-		return region.getFluidState(pos);
+		return FluidloggedBlockStateSupport.hasFluid(blockState) ? region.getFluidState(pos) : blockState.getFluidState();
 	}
 }

@@ -56,7 +56,7 @@ public abstract class VineBlockMixin extends Block implements SimpleWaterloggedB
             RandomSource random,
             CallbackInfoReturnable<BlockState> cir
     ) {
-        if (WaterloggableBlockSupport.isWaterlogged(state) || LavaloggableBlockSupport.isLavalogged(state)) {
+        if (FluidloggedBlockStateSupport.hasFluid(state)) {
             FluidloggedBlockStateSupport.scheduleFluidTick(level, ticks, pos, state);
             cir.setReturnValue(
                     FluidloggedBlockStateSupport.preserveFluidlogged(state, super.updateShape(state, level, ticks, pos, directionToNeighbour, neighbourPos, neighbourState, random))

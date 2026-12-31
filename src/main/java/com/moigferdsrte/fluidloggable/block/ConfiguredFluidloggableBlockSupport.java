@@ -11,22 +11,24 @@ import net.minecraft.world.level.block.state.BlockState;
 
 import java.util.HashSet;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 /** Matches dynamic fluid containers configured by mod id or exact block id. */
 public final class ConfiguredFluidloggableBlockSupport {
+	private static final Set<Identifier> DEFAULT_BLOCKS = FluidloggableConfig.DEFAULT_FLUIDLOGGABLE_BLOCK_IDS.stream()
+			.map(Identifier::parse).collect(Collectors.toUnmodifiableSet());
+	private static final Set<String> DEFAULT_MODS = Set.copyOf(FluidloggableConfig.DEFAULT_FLUIDLOGGABLE_MOD_IDS);
 	private static volatile Selection selection;
 
 	private ConfiguredFluidloggableBlockSupport() {
 	}
 
-	public static boolean isConfigured(final BlockState state, final BlockGetter level, final BlockPos pos) {
-		return isConfigured(state) && shapeValidation(state, level, pos);
-	}
-
-	private static boolean shapeValidation(final BlockState state, final BlockGetter level, final BlockPos pos) {
-		return !state.isCollisionShapeFullBlock(level, pos)
-				|| FluidloggableConfig.DEFAULT_FLUIDLOGGABLE_BLOCK_IDS.stream().anyMatch(id -> BuiltInRegistries.BLOCK.getKey(state.getBlock()).toString().equals(id))
-				|| FluidloggableConfig.DEFAULT_FLUIDLOGGABLE_MOD_IDS.stream().anyMatch(id -> BuiltInRegistries.BLOCK.getKey(state.getBlock()).getNamespace().equals(id));
+	static boolean acceptsShape(final BlockGetter level, final BlockPos pos, final BlockState state) {
+		if (!isConfigured(state) || !state.isCollisionShapeFullBlock(level, pos)) {
+			return true;
+		}
+		final Identifier id = BuiltInRegistries.BLOCK.getKey(state.getBlock());
+		return DEFAULT_MODS.contains(id.getNamespace()) || DEFAULT_BLOCKS.contains(id);
 	}
 
 	public static boolean isConfigured(final BlockState state) {

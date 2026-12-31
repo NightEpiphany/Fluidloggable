@@ -55,7 +55,7 @@ public abstract class DirtPathBlockMixin extends Block implements SimpleWaterlog
             RandomSource random,
             CallbackInfoReturnable<BlockState> cir
     ) {
-        if (WaterloggableBlockSupport.isWaterlogged(state) || LavaloggableBlockSupport.isLavalogged(state)) {
+        if (FluidloggedBlockStateSupport.hasFluid(state)) {
             FluidloggedBlockStateSupport.scheduleFluidTick(level, ticks, pos, state);
             cir.setReturnValue(
                     FluidloggedBlockStateSupport.preserveFluidlogged(state, super.updateShape(state, level, ticks, pos, directionToNeighbour, neighbourPos, neighbourState, random))

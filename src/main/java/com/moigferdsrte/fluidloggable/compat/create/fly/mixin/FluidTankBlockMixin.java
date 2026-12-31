@@ -67,7 +67,7 @@ public abstract class FluidTankBlockMixin extends Block implements IWrenchable, 
             RandomSource random,
             CallbackInfoReturnable<BlockState> cir
     ) {
-        if (WaterloggableBlockSupport.isWaterlogged(pState) || LavaloggableBlockSupport.isLavalogged(pState)) {
+        if (FluidloggedBlockStateSupport.hasFluid(pState)) {
             FluidloggedBlockStateSupport.scheduleFluidTick(pLevel, tickView, pCurrentPos, pState);
             cir.setReturnValue(
                     FluidloggedBlockStateSupport.preserveFluidlogged(pState, super.updateShape(pState, pLevel, tickView, pCurrentPos, pDirection, pNeighborPos, pNeighborState, random))

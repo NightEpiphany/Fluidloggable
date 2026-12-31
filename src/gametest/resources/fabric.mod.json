@@ -8,11 +8,15 @@
 		"main": [
 			"com.moigferdsrte.fluidloggable.block.FluidloggedGameTestBootstrap"
 		],
+		"client": [
+			"com.moigferdsrte.fluidloggable.client.FluidloggableClientGameTest"
+		],
 		"fabric-client-gametest": [
 			"com.moigferdsrte.fluidloggable.client.FluidloggableClientGameTest"
 		],
 		"fabric-gametest": [
 			"com.moigferdsrte.fluidloggable.block.BlockDefaultStateGameTest",
+			"com.moigferdsrte.fluidloggable.block.ModdedFluidGameTest",
 			"com.moigferdsrte.fluidloggable.block.BucketPlacementGameTest",
 			"com.moigferdsrte.fluidloggable.block.DoorFlowGameTest",
 			"com.moigferdsrte.fluidloggable.block.FarmersDelightBlockGameTest",

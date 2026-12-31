@@ -12,6 +12,7 @@ import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.material.FlowingFluid;
 
 import java.util.List;
 
@@ -29,12 +30,16 @@ public final class FluidloggedGameTestBootstrap implements ModInitializer {
 			Identifier.fromNamespaceAndPath("fluidloggable-gametest", "late_configured_channel")
 	);
 
+	public static FlowingFluid redJuice;
+	public static FlowingFluid blueJuice;
 	public static Block testBlock;
 	public static Block taggedBlock;
 	public static Block lateConfiguredBlock;
 
 	@Override
 	public void onInitialize() {
+		redJuice = TestJuiceFluid.register("red_juice", true);
+		blueJuice = TestJuiceFluid.register("blue_juice", false);
 		testBlock = Registry.register(
 				BuiltInRegistries.BLOCK,
 				TEST_BLOCK_KEY,

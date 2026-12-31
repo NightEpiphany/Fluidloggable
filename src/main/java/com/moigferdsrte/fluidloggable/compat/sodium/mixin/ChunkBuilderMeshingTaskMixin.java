@@ -1,6 +1,7 @@
 package com.moigferdsrte.fluidloggable.compat.sodium.mixin;
 
 import com.llamalad7.mixinextras.sugar.Local;
+import com.moigferdsrte.fluidloggable.block.FluidloggedBlockStateSupport;
 import net.caffeinemc.mods.sodium.client.world.LevelSlice;
 import net.minecraft.core.BlockPos.MutableBlockPos;
 import net.minecraft.world.level.block.state.BlockState;
@@ -23,6 +24,6 @@ public abstract class ChunkBuilderMeshingTaskMixin {
 			@Local(index = 8) final LevelSlice slice,
 			@Local(index = 15) final MutableBlockPos blockPos
 	) {
-		return slice.getFluidState(blockPos);
+		return FluidloggedBlockStateSupport.hasFluid(state) ? slice.getFluidState(blockPos) : state.getFluidState();
 	}
 }

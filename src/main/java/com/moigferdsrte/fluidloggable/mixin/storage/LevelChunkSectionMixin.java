@@ -1,9 +1,12 @@
 package com.moigferdsrte.fluidloggable.mixin.storage;
 
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.moigferdsrte.fluidloggable.block.FluidloggedBlockStateSupport;
 import com.moigferdsrte.fluidloggable.block.WaterloggableBlockSupport;
 import com.moigferdsrte.fluidloggable.extension.LevelChunkSectionExtension;
 import it.unimi.dsi.fastutil.shorts.Short2ObjectMap;
+import it.unimi.dsi.fastutil.shorts.Short2ObjectMaps;
 import it.unimi.dsi.fastutil.shorts.Short2ObjectOpenHashMap;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.world.level.block.state.BlockState;
@@ -21,37 +24,32 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Mixin(LevelChunkSection.class)
 public class LevelChunkSectionMixin implements LevelChunkSectionExtension {
 	@Unique
-	private Short2ObjectMap<FluidState> fluidloggable$fluidStates;
+	private volatile Short2ObjectMap<FluidState> fluidloggable$fluidStates;
 	@Unique
-	private int fluidloggable$randomTickingFluidCount;
-
-	@Override
-	public synchronized Short2ObjectMap<FluidState> fluidloggable$createAndSetFluidStatesMap() {
-		Short2ObjectOpenHashMap<FluidState> map = new Short2ObjectOpenHashMap<>();
-		map.defaultReturnValue(Fluids.EMPTY.defaultFluidState());
-		this.fluidloggable$fluidStates = map;
-		this.fluidloggable$randomTickingFluidCount = 0;
-		return map;
-	}
+	private volatile int fluidloggable$randomTickingFluidCount;
 
 	@Override
 	public synchronized Short2ObjectMap<FluidState> fluidloggable$copyFluidStates() {
-		Short2ObjectOpenHashMap<FluidState> copy = new Short2ObjectOpenHashMap<>();
-		for (Short2ObjectMap.Entry<FluidState> entry : this.fluidloggable$fluidStates.short2ObjectEntrySet()) {
-			copy.put(entry.getShortKey(), entry.getValue());
+		if (this.fluidloggable$fluidStates == null) {
+			return Short2ObjectMaps.emptyMap();
 		}
+		final var copy = new Short2ObjectOpenHashMap<>(this.fluidloggable$fluidStates);
 		copy.defaultReturnValue(Fluids.EMPTY.defaultFluidState());
 		return copy;
 	}
 
 	@Override
-	public synchronized void fluidloggable$copyFluidStatesFrom(final LevelChunkSectionExtension source) {
-		this.fluidloggable$fluidStates = source.fluidloggable$copyFluidStates();
-		this.fluidloggable$randomTickingFluidCount = 0;
-		for (FluidState state : this.fluidloggable$fluidStates.values()) {
+	public void fluidloggable$copyFluidStatesFrom(final LevelChunkSectionExtension source) {
+		final var snapshot = source.fluidloggable$copyFluidStates();
+		int randomTicks = 0;
+		for (FluidState state : snapshot.values()) {
 			if (state.isRandomlyTicking()) {
-				this.fluidloggable$randomTickingFluidCount++;
+				randomTicks++;
 			}
+		}
+		synchronized (this) {
+			this.fluidloggable$fluidStates = snapshot.isEmpty() ? null : snapshot;
+			this.fluidloggable$randomTickingFluidCount = randomTicks;
 		}
 	}
 
@@ -63,8 +61,23 @@ public class LevelChunkSectionMixin implements LevelChunkSectionExtension {
 
 	@Unique
 	private FluidState fluidloggable$replaceFluidState(final short key, final FluidState fluidState) {
+		// Most sections have no stored fluids. Only allocate on the first non-empty write.
+		if (this.fluidloggable$fluidStates == null) {
+			if (fluidState.isEmpty()) {
+				return Fluids.EMPTY.defaultFluidState();
+			}
+			final var map = new Short2ObjectOpenHashMap<FluidState>(4);
+			map.defaultReturnValue(Fluids.EMPTY.defaultFluidState());
+			this.fluidloggable$fluidStates = map;
+		}
 		final FluidState previous = fluidState.isEmpty()
 				? this.fluidloggable$fluidStates.remove(key) : this.fluidloggable$fluidStates.put(key, fluidState);
+		if (this.fluidloggable$fluidStates.isEmpty()) {
+			this.fluidloggable$fluidStates = null;
+		}
+		if (previous == fluidState) {
+			return previous;
+		}
 		if (previous.isRandomlyTicking()) {
 			this.fluidloggable$randomTickingFluidCount--;
 		}
@@ -75,18 +88,14 @@ public class LevelChunkSectionMixin implements LevelChunkSectionExtension {
 	}
 
 	@Override
-	public synchronized FluidState fluidloggable$getFluidStateExact(final int x, final int y, final int z) {
-		return this.fluidloggable$fluidStates.get(fluidloggable$packLocalPos(x, y, z));
-	}
-
-	@Inject(method = "<init>(Lnet/minecraft/world/level/chunk/PalettedContainer;Lnet/minecraft/world/level/chunk/PalettedContainerRO;)V", at = @At("RETURN"))
-	private void fluidloggable$initFromContainers(final CallbackInfo ci) {
-		this.fluidloggable$createAndSetFluidStatesMap();
-	}
-
-	@Inject(method = "<init>(Lnet/minecraft/world/level/chunk/PalettedContainerFactory;)V", at = @At("RETURN"))
-	private void fluidloggable$initFromFactory(final CallbackInfo ci) {
-		this.fluidloggable$createAndSetFluidStatesMap();
+	public FluidState fluidloggable$getFluidStateExact(final int x, final int y, final int z) {
+		if (this.fluidloggable$fluidStates == null) {
+			return Fluids.EMPTY.defaultFluidState();
+		}
+		synchronized (this) {
+			return this.fluidloggable$fluidStates == null ? Fluids.EMPTY.defaultFluidState()
+					: this.fluidloggable$fluidStates.get(fluidloggable$packLocalPos(x, y, z));
+		}
 	}
 
 	@Inject(method = "<init>(Lnet/minecraft/world/level/chunk/LevelChunkSection;)V", at = @At("RETURN"))
@@ -94,46 +103,38 @@ public class LevelChunkSectionMixin implements LevelChunkSectionExtension {
 		this.fluidloggable$copyFluidStatesFrom((LevelChunkSectionExtension)source);
 	}
 
-	@Inject(method = "getFluidState", at = @At("HEAD"), cancellable = true)
-	private synchronized void fluidloggable$getStoredFluidState(final int sectionX, final int sectionY, final int sectionZ, final CallbackInfoReturnable<FluidState> cir) {
-		final short key = fluidloggable$packLocalPos(sectionX, sectionY, sectionZ);
-		FluidState storedFluid = this.fluidloggable$fluidStates.get(key);
-		if (!storedFluid.isEmpty()) {
-			BlockState blockState = ((LevelChunkSection)(Object)this).getBlockState(sectionX, sectionY, sectionZ);
-			if (FluidloggedBlockStateSupport.canStoreFluid(blockState, storedFluid.getType())) {
-				cir.setReturnValue(storedFluid);
+	@WrapOperation(
+		method = "getFluidState",
+		at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/block/state/BlockState;getFluidState()Lnet/minecraft/world/level/material/FluidState;")
+	)
+	private FluidState fluidloggable$getStoredFluidState(final BlockState state, final Operation<FluidState> original,
+			final int x, final int y, final int z) {
+		if (this.fluidloggable$fluidStates != null && FluidloggedBlockStateSupport.hasFluid(state)) {
+			final FluidState stored = this.fluidloggable$getFluidStateExact(x, y, z);
+			if (!stored.isEmpty() && FluidloggedBlockStateSupport.matchesFluidProperty(state, stored.getType())) {
+				return stored;
 			}
 		}
-	}
-
-	@Inject(method = "getFluidState", at = @At("RETURN"), cancellable = true)
-	private void fluidloggable$preferVanillaWaterloggedState(final int sectionX, final int sectionY, final int sectionZ, final CallbackInfoReturnable<FluidState> cir) {
-		if (!cir.getReturnValue().isEmpty()) {
-			return;
-		}
-
-		BlockState blockState = ((LevelChunkSection)(Object)this).getBlockState(sectionX, sectionY, sectionZ);
-		if (WaterloggableBlockSupport.isWaterlogged(blockState)) {
-			cir.setReturnValue(Fluids.WATER.getSource());
-		}
+		final FluidState fallback = original.call(state);
+		return fallback.isEmpty() && WaterloggableBlockSupport.isWaterlogged(state) ? Fluids.WATER.getSource() : fallback;
 	}
 
 	@Inject(method = "hasOnlyAir", at = @At("RETURN"), cancellable = true)
-	private synchronized void fluidloggable$storedFluidsMakeSectionNonEmpty(final CallbackInfoReturnable<Boolean> cir) {
-		if (cir.getReturnValue() && !this.fluidloggable$fluidStates.isEmpty()) {
+	private void fluidloggable$storedFluidsMakeSectionNonEmpty(final CallbackInfoReturnable<Boolean> cir) {
+		if (cir.getReturnValue() && this.fluidloggable$fluidStates != null) {
 			cir.setReturnValue(false);
 		}
 	}
 
 	@Inject(method = "hasFluid", at = @At("RETURN"), cancellable = true)
-	private synchronized void fluidloggable$hasStoredFluid(final CallbackInfoReturnable<Boolean> cir) {
-		if (!cir.getReturnValue() && !this.fluidloggable$fluidStates.isEmpty()) {
+	private void fluidloggable$hasStoredFluid(final CallbackInfoReturnable<Boolean> cir) {
+		if (!cir.getReturnValue() && this.fluidloggable$fluidStates != null) {
 			cir.setReturnValue(true);
 		}
 	}
 
 	@Inject(method = "isRandomlyTickingFluids", at = @At("RETURN"), cancellable = true)
-	private synchronized void fluidloggable$storedFluidsCanRandomTick(final CallbackInfoReturnable<Boolean> cir) {
+	private void fluidloggable$storedFluidsCanRandomTick(final CallbackInfoReturnable<Boolean> cir) {
 		if (!cir.getReturnValue()) {
 			cir.setReturnValue(this.fluidloggable$randomTickingFluidCount != 0);
 		}
@@ -141,7 +142,7 @@ public class LevelChunkSectionMixin implements LevelChunkSectionExtension {
 
 	@Inject(method = "getSerializedSize", at = @At("RETURN"), cancellable = true)
 	private synchronized void fluidloggable$addStoredFluidPacketSize(final CallbackInfoReturnable<Integer> cir) {
-		cir.setReturnValue(cir.getReturnValue() + Short.BYTES + this.fluidloggable$fluidStates.size() * (Short.BYTES + Integer.BYTES));
+		cir.setReturnValue(cir.getReturnValue() + Short.BYTES + (this.fluidloggable$fluidStates == null ? 0 : this.fluidloggable$fluidStates.size()) * (Short.BYTES + Integer.BYTES));
 	}
 
 	@Inject(method = "write", at = @At("TAIL"))
@@ -156,7 +157,7 @@ public class LevelChunkSectionMixin implements LevelChunkSectionExtension {
 
 	@Inject(method = "read", at = @At("TAIL"))
 	private synchronized void fluidloggable$readStoredFluids(final FriendlyByteBuf buffer, final CallbackInfo ci) {
-		this.fluidloggable$fluidStates.clear();
+		this.fluidloggable$fluidStates = null;
 		this.fluidloggable$randomTickingFluidCount = 0;
 		int size = buffer.readShort();
 		for (int i = 0; i < size; i++) {

@@ -20,8 +20,8 @@ public abstract class BlockStateBaseMixin {
 		final BlockState state = (BlockState) (Object) this;
 		if (LavaloggableBlockSupport.isLavalogged(state)) {
 			cir.setReturnValue(Fluids.LAVA.getSource());
-		} else if (ConfiguredFluidloggableBlockSupport.isConfigured(state)
-				&& WaterloggableBlockSupport.isWaterlogged(state)) {
+		} else if (WaterloggableBlockSupport.isWaterlogged(state)
+				&& ConfiguredFluidloggableBlockSupport.isConfigured(state)) {
 			cir.setReturnValue(Fluids.WATER.getSource());
 		}
 	}

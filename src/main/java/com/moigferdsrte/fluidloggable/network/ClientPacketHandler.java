@@ -1,6 +1,5 @@
 package com.moigferdsrte.fluidloggable.network;
 
-import com.moigferdsrte.fluidloggable.Fluidloggable;
 import com.moigferdsrte.fluidloggable.config.FluidloggableConfig;
 import com.moigferdsrte.fluidloggable.extension.LevelExtension;
 import net.minecraft.client.Minecraft;
@@ -20,8 +19,7 @@ public final class ClientPacketHandler {
 
 		ClientLevel level = Minecraft.getInstance().level;
 		if (level != null) {
-			((LevelExtension)level).fluidloggable$setFluid(pos, state, Block.UPDATE_CLIENTS | Fluidloggable.UPDATE_SCHEDULE_FLUID_TICK);
-			level.setBlocksDirty(pos, level.getBlockState(pos), level.getBlockState(pos));
+			((LevelExtension)level).fluidloggable$setFluid(pos, state, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
 		}
 	}
 }

@@ -1,18 +1,21 @@
 package com.moigferdsrte.fluidloggable.mixin.flowing;
 
-import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
-import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import com.llamalad7.mixinextras.sugar.Local;
+import com.llamalad7.mixinextras.sugar.Share;
+import com.llamalad7.mixinextras.sugar.ref.LocalRef;
 import com.moigferdsrte.fluidloggable.Fluidloggable;
 import com.moigferdsrte.fluidloggable.block.FluidloggedBlockStateSupport;
 import com.moigferdsrte.fluidloggable.extension.LevelExtension;
 import com.moigferdsrte.fluidloggable.flowing.FluidFlowBarrier;
 import com.moigferdsrte.fluidloggable.flowing.FluidFlowUpdateSupport;
+import com.moigferdsrte.fluidloggable.flowing.WorldFluidSupport;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelAccessor;
+import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
@@ -32,9 +35,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @SuppressWarnings("NameDoesntMatchTargetClass")
 @Mixin(FlowingFluid.class)
 public abstract class FlowingFluidMixin extends Fluid {
-	@Unique
-	private BlockPos fluidloggable$lastCheckedFluidPos;
-
 	protected FlowingFluidMixin(Properties properties) {
 		super(properties);
 	}
@@ -77,30 +77,30 @@ public abstract class FlowingFluidMixin extends Fluid {
 		final FluidState testFluidState,
 		final CallbackInfoReturnable<Boolean> cir
 	) {
-		if (!FluidloggedBlockStateSupport.isSupportedFluid(this)) {
+		if (!WorldFluidSupport.isSupportedFluid(this)) {
 			return;
 		}
 
-		final boolean sourceContainsRunningFluid = fluidloggable$containsStoredFluid(level, sourcePos, sourceState, this);
-		final boolean targetCanStoreRunningFluid = FluidloggedBlockStateSupport.canStoreFluid(
-				level,
-				testPos,
-				testState,
-				this
-		);
-		final FluidState exactTargetFluidState = level.getFluidState(testPos);
-		final boolean targetContainsStoredFluid = fluidloggable$containsStoredFluid(
-				level,
-				testPos,
-				testState,
-				exactTargetFluidState.getType()
-		);
+		final boolean sourceContainsRunningFluid = FluidloggedBlockStateSupport.containsFluid(level, sourcePos, sourceState, this);
+		final boolean targetCanStoreRunningFluid = FluidloggedBlockStateSupport.canStoreFluid(level, testPos, testState, this);
+		// Lithium's fast spread path passes BlockState.getFluidState(): it can report a
+		// source for flowing lava or empty for juice. Only marked blocks need a lookup.
+		final FluidState exactTarget = FluidloggedBlockStateSupport.hasFluid(testState)
+				? level.getFluidState(testPos) : testFluidState;
+		final boolean targetContainsStoredFluid = !exactTarget.isEmpty()
+				&& FluidloggedBlockStateSupport.matchesFluidProperty(testState, exactTarget.getType());
 		if (!sourceContainsRunningFluid && !targetCanStoreRunningFluid && !targetContainsStoredFluid) {
 			return;
 		}
 
-		final boolean targetIsRunningSource = exactTargetFluidState.isSource()
-				&& exactTargetFluidState.getType() == this;
+		// Keep vanilla water/lava contact handling, but do not route flow into another modded liquid.
+		if (targetContainsStoredFluid && exactTarget.getType() != this
+				&& (FluidloggedBlockStateSupport.isFluidlogged(testState) || !WorldFluidSupport.isVanillaFluid(this))) {
+			cir.setReturnValue(false);
+			return;
+		}
+		final boolean targetIsRunningSource = exactTarget.isSource()
+				&& exactTarget.getType() == this;
 		cir.setReturnValue(
 				!targetIsRunningSource
 						&& (targetCanStoreRunningFluid || targetContainsStoredFluid || canHoldAnyFluid(testState))
@@ -124,8 +124,7 @@ public abstract class FlowingFluidMixin extends Fluid {
 		final CallbackInfoReturnable<Boolean> cir
 	) {
 		final Fluid newFluid = newFluidState.getType();
-		if (FluidloggedBlockStateSupport.isSupportedFluid(newFluid)
-				&& FluidloggedBlockStateSupport.canStoreFluid(level, pos, state, newFluid)) {
+		if (FluidloggedBlockStateSupport.canStoreFluid(level, pos, state, newFluid)) {
 			cir.setReturnValue(true);
 		}
 	}
@@ -139,8 +138,7 @@ public abstract class FlowingFluidMixin extends Fluid {
 		final CallbackInfoReturnable<Boolean> cir
 	) {
 		final Fluid fluid = fluidState.getType();
-		if (FluidloggedBlockStateSupport.isSupportedFluid(fluid)
-				&& FluidloggedBlockStateSupport.canStoreFluid(level, pos, state, fluid)) {
+		if (FluidloggedBlockStateSupport.canStoreFluid(level, pos, state, fluid)) {
 			cir.setReturnValue(true);
 		}
 	}
@@ -155,9 +153,8 @@ public abstract class FlowingFluidMixin extends Fluid {
 		final CallbackInfo ci
 	) {
 		final Fluid targetFluid = target.getType();
-		final FluidState currentFluid = level.getFluidState(pos);
-		if (FluidloggedBlockStateSupport.isSupportedFluid(targetFluid)
-				&& FluidloggedBlockStateSupport.canStoreFluid(level, pos, state, targetFluid)) {
+		if (FluidloggedBlockStateSupport.canStoreFluid(level, pos, state, targetFluid)) {
+			final FluidState currentFluid = level.getFluidState(pos);
 			if (FluidFlowUpdateSupport.shouldReplaceStoredFluid(currentFluid, target)) {
 				((LevelExtension)level).fluidloggable$setFluid(
 						pos,
@@ -177,15 +174,13 @@ public abstract class FlowingFluidMixin extends Fluid {
 		final FluidState fluidState,
 		final CallbackInfo ci
 	) {
-		BlockState currentBlockState = level.getBlockState(pos);
-		if (!FluidloggedBlockStateSupport.isSupportedFluid(fluidState.getType())
-				|| !FluidloggedBlockStateSupport.canStoreFluid(level, pos, currentBlockState, fluidState.getType())) {
+		if (!FluidloggedBlockStateSupport.canStoreFluid(level, pos, blockState, fluidState.getType())) {
 			return;
 		}
 
 		FluidState currentFluidState = fluidState;
 		if (!fluidState.isSource()) {
-			FluidState newFluidState = this.getNewLiquid(level, pos, currentBlockState);
+			FluidState newFluidState = this.getNewLiquid(level, pos, blockState);
 			int tickDelay = this.getSpreadDelay(level, pos, fluidState, newFluidState);
 			if (newFluidState.isEmpty()) {
 				((LevelExtension)level).fluidloggable$setFluid(pos, Fluids.EMPTY.defaultFluidState(), Block.UPDATE_ALL);
@@ -200,47 +195,42 @@ public abstract class FlowingFluidMixin extends Fluid {
 			}
 		}
 
-		this.spread(level, pos, currentBlockState, currentFluidState);
+		this.spread(level, pos, blockState, currentFluidState);
 		ci.cancel();
 	}
 
-	// Since 26.3, both vanilla tick branches use setBlockAndUpdate (UPDATE_ALL).
-	@WrapOperation(
-		method = "tick",
-		at = @At(value = "INVOKE", target = "Lnet/minecraft/server/level/ServerLevel;setBlockAndUpdate(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;)Z")
+	@Redirect(
+		method = "spread",
+		at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/block/state/BlockState;getFluidState()Lnet/minecraft/world/level/material/FluidState;")
 	)
-	private boolean fluidloggable$tickStoredFluidInsteadOfReplacingBlock(
-		final ServerLevel level,
-		final BlockPos pos,
-		final BlockState newState,
-		final Operation<Boolean> original,
-		final ServerLevel originalLevel,
-		final BlockPos originalPos,
-		final BlockState originalBlockState,
-		final FluidState currentFluidState
+	private FluidState fluidloggable$getBelowFluid(
+			final BlockState state,
+			@Local(argsOnly = true) final ServerLevel level,
+			@Local(name = "belowPos") final BlockPos belowPos
 	) {
-		BlockState previousBlock = level.getBlockState(pos);
-		if (FluidloggedBlockStateSupport.isSupportedFluid(currentFluidState.getType())
-				&& FluidloggedBlockStateSupport.canStoreFluid(
-						level,
-						pos,
-						previousBlock,
-						currentFluidState.getType()
-				)) {
-			((LevelExtension)level).fluidloggable$setFluid(pos, newState.getFluidState(), Block.UPDATE_ALL);
-			return false;
-		}
+		return FluidloggedBlockStateSupport.hasFluid(state) ? level.getFluidState(belowPos) : state.getFluidState();
+	}
 
-		((LevelExtension)level).fluidloggable$setFluid(pos, Fluids.EMPTY.defaultFluidState(), Block.UPDATE_ALL);
-		return original.call(level, pos, newState);
+	@Redirect(
+		method = "getSlopeDistance",
+		at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/block/state/BlockState;getFluidState()Lnet/minecraft/world/level/material/FluidState;")
+	)
+	private FluidState fluidloggable$getSlopeFluid(
+			final BlockState state,
+			@Local(argsOnly = true) final LevelReader level,
+			@Local(name = "testPos") final BlockPos testPos
+	) {
+		return FluidloggedBlockStateSupport.hasFluid(state) ? level.getFluidState(testPos) : state.getFluidState();
 	}
 
 	@Redirect(
 		method = "getNewLiquid",
 		at = @At(value = "INVOKE", target = "Lnet/minecraft/server/level/ServerLevel;getBlockState(Lnet/minecraft/core/BlockPos;)Lnet/minecraft/world/level/block/state/BlockState;")
 	)
-	private BlockState fluidloggable$captureGetNewLiquidPos(final ServerLevel level, final BlockPos pos) {
-		this.fluidloggable$lastCheckedFluidPos = pos.immutable();
+	private BlockState fluidloggable$captureGetNewLiquidPos(
+			final ServerLevel level, final BlockPos pos, @Share("checkedPos") final LocalRef<BlockPos> checkedPos
+	) {
+		checkedPos.set(pos);
 		return level.getBlockState(pos);
 	}
 
@@ -249,12 +239,11 @@ public abstract class FlowingFluidMixin extends Fluid {
 		at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/block/state/BlockState;getFluidState()Lnet/minecraft/world/level/material/FluidState;")
 	)
 	private FluidState fluidloggable$getNewLiquidUsesStoredFluid(
-		final BlockState state,
-		final ServerLevel level,
-		final BlockPos pos,
-		final BlockState blockState
+			final BlockState state,
+			@Local(argsOnly = true) final ServerLevel level,
+			@Share("checkedPos") final LocalRef<BlockPos> checkedPos
 	) {
-		return level.getFluidState(this.fluidloggable$lastCheckedFluidPos);
+		return FluidloggedBlockStateSupport.hasFluid(state) ? level.getFluidState(checkedPos.get()) : state.getFluidState();
 	}
 
 	@Redirect(
@@ -285,24 +274,14 @@ public abstract class FlowingFluidMixin extends Fluid {
 
 	@Redirect(
 		method = "getSpread",
-		at = @At(value = "INVOKE", target = "Lnet/minecraft/server/level/ServerLevel;getBlockState(Lnet/minecraft/core/BlockPos;)Lnet/minecraft/world/level/block/state/BlockState;")
-	)
-	private BlockState fluidloggable$captureGetSpreadPos(final ServerLevel level, final BlockPos pos) {
-		this.fluidloggable$lastCheckedFluidPos = pos.immutable();
-		return level.getBlockState(pos);
-	}
-
-	@Redirect(
-		method = "getSpread",
 		at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/block/state/BlockState;getFluidState()Lnet/minecraft/world/level/material/FluidState;")
 	)
 	private FluidState fluidloggable$getSpreadUsesStoredFluid(
-		final BlockState state,
-		final ServerLevel level,
-		final BlockPos pos,
-		final BlockState blockState
+			final BlockState state,
+			@Local(argsOnly = true) final ServerLevel level,
+			@Local(name = "testPos") final BlockPos testPos
 	) {
-		return level.getFluidState(this.fluidloggable$lastCheckedFluidPos);
+		return FluidloggedBlockStateSupport.hasFluid(state) ? level.getFluidState(testPos) : state.getFluidState();
 	}
 
 	@SuppressWarnings("DataFlowIssue")
@@ -394,32 +373,8 @@ public abstract class FlowingFluidMixin extends Fluid {
 			final BlockState state,
 			final Fluid runningFluid
 	) {
-		return fluidloggable$containsAnyStoredFluid(level, pos, state)
-				|| FluidloggedBlockStateSupport.canStoreFluid(level, pos, state, runningFluid);
+		return FluidloggedBlockStateSupport.canStoreFluid(level, pos, state, runningFluid)
+				|| (FluidloggedBlockStateSupport.hasFluid(state)
+				&& FluidloggedBlockStateSupport.containsFluid(level, pos, state, level.getFluidState(pos).getType()));
 	}
-
-	@Unique
-	private static boolean fluidloggable$containsAnyStoredFluid(
-			final BlockGetter level,
-			final BlockPos pos,
-			final BlockState state
-	) {
-		final FluidState storedFluid = level.getFluidState(pos);
-		return !storedFluid.isEmpty()
-				&& FluidloggedBlockStateSupport.isSupportedFluid(storedFluid.getType())
-				&& FluidloggedBlockStateSupport.containsFluid(level, pos, state, storedFluid.getType());
-	}
-
-	@Unique
-	private static boolean fluidloggable$containsStoredFluid(
-			final BlockGetter level,
-			final BlockPos pos,
-			final BlockState state,
-			final Fluid fluid
-	) {
-		return FluidloggedBlockStateSupport.isSupportedFluid(fluid)
-				&& FluidloggedBlockStateSupport.containsFluid(level, pos, state, fluid)
-				&& level.getFluidState(pos).getType() == fluid;
-	}
-
 }

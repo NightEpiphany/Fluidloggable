@@ -1,10 +1,9 @@
 package com.moigferdsrte.fluidloggable.mixin.storage;
 
 import com.llamalad7.mixinextras.sugar.Local;
-import com.moigferdsrte.fluidloggable.block.FluidloggedBlockStateSupport;
 import com.moigferdsrte.fluidloggable.extension.LevelChunkSectionExtension;
+import com.moigferdsrte.fluidloggable.storage.StoredFluidData;
 import it.unimi.dsi.fastutil.shorts.Short2ObjectMap;
-import java.util.List;
 import net.minecraft.core.Holder;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
@@ -14,7 +13,6 @@ import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.chunk.PalettedContainer;
 import net.minecraft.world.level.chunk.PalettedContainerRO;
 import net.minecraft.world.level.chunk.storage.SerializableChunkData;
-import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.FluidState;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
@@ -25,11 +23,10 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
+import java.util.List;
+
 @Mixin(SerializableChunkData.class)
 public class SerializableChunkDataMixin {
-	@Unique
-	private static final String FLUIDLOGGABLE_STORED_FLUIDS_TAG = "fluidloggable:stored_fluids";
-
 	@Shadow
 	@Final
 	private List<SerializableChunkData.SectionData> sectionData;
@@ -44,7 +41,7 @@ public class SerializableChunkDataMixin {
 		@Local(name = "sectionTag") final CompoundTag sectionTag
 	) {
 		LevelChunkSection section = new LevelChunkSection(states, biomes);
-		fluidloggable$readStoredFluids(sectionTag, section);
+		StoredFluidData.read(sectionTag, section);
 		return section;
 	}
 
@@ -73,60 +70,9 @@ public class SerializableChunkDataMixin {
 
 			CompoundTag sectionTag = fluidloggable$findSectionTag(sectionTags, section.y());
 			if (sectionTag != null) {
-				fluidloggable$writeStoredFluids(sectionTag, fluidStates);
+				StoredFluidData.write(sectionTag, fluidStates);
 			}
 		}
-	}
-
-	@Unique
-	private static void fluidloggable$readStoredFluids(final CompoundTag sectionTag, final LevelChunkSection section) {
-		int[] serialized = sectionTag.getIntArray(FLUIDLOGGABLE_STORED_FLUIDS_TAG).orElse(null);
-		if (serialized == null || serialized.length < 2) {
-			return;
-		}
-
-		LevelChunkSectionExtension extension = (LevelChunkSectionExtension)section;
-		for (int i = 0; i + 1 < serialized.length; i += 2) {
-			FluidState fluidState = Fluid.FLUID_STATE_REGISTRY.byId(serialized[i + 1]);
-			if (fluidState != null && !fluidState.isEmpty()) {
-				final short packedPos = (short) serialized[i];
-				extension.fluidloggable$setFluidState(
-						packedPos >> 8 & 15,
-						packedPos >> 4 & 15,
-						packedPos & 15,
-						fluidState
-				);
-				fluidloggable$syncStoredFluidProperty(section, packedPos, fluidState);
-			}
-		}
-	}
-
-	@Unique
-	private static void fluidloggable$syncStoredFluidProperty(
-			final LevelChunkSection section,
-			final short packedPos,
-			final FluidState fluidState
-	) {
-		final int x = packedPos >> 8 & 15;
-		final int y = packedPos >> 4 & 15;
-		final int z = packedPos & 15;
-		final BlockState state = section.getBlockState(x, y, z);
-		final BlockState synced = FluidloggedBlockStateSupport.withFluid(state, fluidState);
-		if (synced != state) {
-			section.setBlockState(x, y, z, synced);
-		}
-	}
-
-	@Unique
-	private static void fluidloggable$writeStoredFluids(final CompoundTag sectionTag, final Short2ObjectMap<FluidState> fluidStates) {
-		int[] serialized = new int[fluidStates.size() * 2];
-		int index = 0;
-		for (Short2ObjectMap.Entry<FluidState> entry : fluidStates.short2ObjectEntrySet()) {
-			serialized[index++] = entry.getShortKey();
-			serialized[index++] = Fluid.FLUID_STATE_REGISTRY.getId(entry.getValue());
-		}
-
-		sectionTag.putIntArray(FLUIDLOGGABLE_STORED_FLUIDS_TAG, serialized);
 	}
 
 	@Unique

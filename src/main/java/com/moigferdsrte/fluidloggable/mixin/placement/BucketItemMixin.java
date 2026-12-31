@@ -4,6 +4,7 @@ import com.moigferdsrte.fluidloggable.Fluidloggable;
 import com.moigferdsrte.fluidloggable.block.FluidloggedBlockStateSupport;
 import com.moigferdsrte.fluidloggable.block.LavaloggableBlockSupport;
 import com.moigferdsrte.fluidloggable.extension.LevelExtension;
+import com.moigferdsrte.fluidloggable.flowing.WorldFluidSupport;
 import net.minecraft.advancements.triggers.CriteriaTriggers;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -12,7 +13,6 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.stats.Stats;
-import net.minecraft.tags.FluidTags;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
@@ -31,6 +31,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.LiquidBlockContainer;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.gameevent.GameEvent;
+import net.minecraft.world.level.material.FlowingFluid;
 import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.level.material.Fluids;
@@ -74,7 +75,7 @@ public abstract class BucketItemMixin extends Item {
             return;
         }
 
-        if (this.content != Fluids.WATER && this.content != Fluids.LAVA) {
+        if (!(this.content instanceof FlowingFluid flowing) || !WorldFluidSupport.isSupportedFluid(flowing)) {
             return;
         }
 
@@ -93,44 +94,39 @@ public abstract class BucketItemMixin extends Item {
             return;
         }
 
-		final BlockState hitState = level.getBlockState(hitPos);
-		if (this.content == Fluids.WATER && LavaloggableBlockSupport.isLavalogged(hitState)) {
-			cir.setReturnValue(InteractionResult.FAIL);
-			return;
-		}
-		if (this.content == Fluids.WATER && hitState.getBlock() instanceof LiquidBlockContainer) {
-			return;
-		}
-
-		final BlockPos placementPos = FluidloggedBlockStateSupport.canPlaceFluid(level, hitPos, hitState, this.content)
-				? hitPos
-				: adjacentPos;
-		final BlockState state = level.getBlockState(placementPos);
-		if (!FluidloggedBlockStateSupport.canStoreFluid(level, placementPos, state, this.content)) {
+        final BlockState hitState = level.getBlockState(hitPos);
+        if (this.content == Fluids.WATER && (LavaloggableBlockSupport.isLavalogged(hitState) || FluidloggedBlockStateSupport.isFluidlogged(hitState))) {
+            cir.setReturnValue(InteractionResult.FAIL);
             return;
         }
-		if (this.content == Fluids.WATER && LavaloggableBlockSupport.isLavalogged(state)) {
-			cir.setReturnValue(InteractionResult.FAIL);
-			return;
-		}
-		if (this.content == Fluids.WATER && state.getBlock() instanceof LiquidBlockContainer) {
-			return;
-		}
-		if (!FluidloggedBlockStateSupport.canPlaceFluid(level, placementPos, state, this.content)) {
-			return;
-		}
+        if (this.content == Fluids.WATER && hitState.getBlock() instanceof LiquidBlockContainer) {
+            return;
+        }
 
-		if (this.content == Fluids.WATER
-				&& level.environmentAttributes().getValue(EnvironmentAttributes.WATER_EVAPORATES, placementPos)) {
+        final boolean fillHit = FluidloggedBlockStateSupport.canPlaceFluid(level, hitPos, hitState, this.content);
+        final BlockPos placementPos = fillHit ? hitPos : adjacentPos;
+        if (!fillHit) {
+            final BlockState adjacent = level.getBlockState(placementPos);
+            if (this.content == Fluids.WATER && (LavaloggableBlockSupport.isLavalogged(adjacent)
+                    || FluidloggedBlockStateSupport.isFluidlogged(adjacent))) {
+                cir.setReturnValue(InteractionResult.FAIL);
+                return;
+            }
+            if (this.content == Fluids.WATER && adjacent.getBlock() instanceof LiquidBlockContainer
+                    || !FluidloggedBlockStateSupport.canPlaceFluid(level, placementPos, adjacent, this.content)) {
+                return;
+            }
+        }
+
+        if (this.content == Fluids.WATER
+                && level.environmentAttributes().getValue(EnvironmentAttributes.WATER_EVAPORATES, placementPos)) {
             fluidloggable$evaporateWater(level, player, placementPos);
         } else {
-            ((LevelExtension) level).fluidloggable$setFluid(
-					placementPos,
-					this.content == Fluids.LAVA
-							? Fluids.LAVA.getSource()
-							: Fluids.WATER.getSource(),
-                    Block.UPDATE_ALL | Fluidloggable.UPDATE_SCHEDULE_FLUID_TICK
-            );
+            if (!((LevelExtension) level).fluidloggable$setFluid(placementPos, flowing.getSource(),
+                    Block.UPDATE_ALL | Fluidloggable.UPDATE_SCHEDULE_FLUID_TICK)) {
+                cir.setReturnValue(InteractionResult.FAIL);
+                return;
+            }
             this.playEmptySound(player, level, placementPos);
         }
 
@@ -171,37 +167,33 @@ public abstract class BucketItemMixin extends Item {
 
         final BlockState state = level.getBlockState(pos);
         final FluidState fluidState = level.getFluidState(pos);
-		final Fluid storedFluid = fluidState.getType();
-		if ((!fluidState.is(FluidTags.WATER) && !fluidState.is(FluidTags.LAVA))
-				|| !FluidloggedBlockStateSupport.containsFluid(level, pos, state, storedFluid)) {
+        final Fluid storedFluid = fluidState.getType();
+        if (!FluidloggedBlockStateSupport.containsFluid(level, pos, state, storedFluid)) {
             return false;
         }
 
-        if (!fluidState.isSource()) {
+        final var bucket = WorldFluidSupport.pickupItem(fluidState);
+        if (bucket == Items.AIR) {
             cir.setReturnValue(InteractionResult.FAIL);
             return true;
         }
 
-        ((LevelExtension) level).fluidloggable$setFluid(pos, Fluids.EMPTY.defaultFluidState(), Block.UPDATE_ALL);
-        final BlockState currentState = level.getBlockState(pos);
-		final BlockState dryState = FluidloggedBlockStateSupport.defaultToDry(currentState);
-		if (dryState != currentState) {
-			level.setBlock(pos, dryState, Block.UPDATE_ALL);
-		}
-		if (!dryState.canSurvive(level, pos)) {
-                level.destroyBlock(pos, true);
+        if (!((LevelExtension) level).fluidloggable$setFluid(pos, Fluids.EMPTY.defaultFluidState(), Block.UPDATE_ALL)) {
+            cir.setReturnValue(InteractionResult.FAIL);
+            return true;
+        }
+        if (!level.getBlockState(pos).canSurvive(level, pos)) {
+            level.destroyBlock(pos, true);
         }
 
         player.awardStat(Stats.ITEM_USED.get((BucketItem) (Object) this));
-		storedFluid.getPickupSound().ifPresent(sound -> player.playSound(sound, 1.0F, 1.0F));
+        storedFluid.getPickupSound().ifPresent(sound -> player.playSound(sound, 1.0F, 1.0F));
         level.gameEvent(player, GameEvent.FLUID_PICKUP, pos);
 
-		final ItemStack filledBucket = new ItemStack(
-				fluidState.is(FluidTags.LAVA) ? Items.LAVA_BUCKET : Items.WATER_BUCKET
-		);
-		final ItemStack result = ItemUtils.createFilledResult(stack, player, filledBucket);
-        if (!level.isClientSide()) {
-			CriteriaTriggers.FILLED_BUCKET.trigger((ServerPlayer) player, filledBucket);
+        final ItemStack filledBucket = new ItemStack(bucket);
+        final ItemStack result = ItemUtils.createFilledResult(stack, player, filledBucket);
+        if (player instanceof ServerPlayer serverPlayer) {
+            CriteriaTriggers.FILLED_BUCKET.trigger(serverPlayer, filledBucket);
         }
 
         cir.setReturnValue(InteractionResult.SUCCESS.heldItemTransformedTo(result));

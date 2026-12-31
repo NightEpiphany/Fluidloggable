@@ -1,5 +1,6 @@
 package com.moigferdsrte.fluidloggable.block;
 
+import com.moigferdsrte.fluidloggable.flowing.WorldFluidSupport;
 import net.minecraft.SharedConstants;
 import net.minecraft.server.Bootstrap;
 import net.minecraft.world.level.block.Block;
@@ -96,16 +97,16 @@ class FluidloggedBlockStateSupportTest {
 
 	@Test
 	void recognizesTheEffectiveStoredFluid() {
-		assertTrue(FluidloggedBlockStateSupport.containsFluid(state(true, false), Fluids.WATER));
-		assertTrue(FluidloggedBlockStateSupport.containsFluid(state(false, true), Fluids.LAVA));
-		assertFalse(FluidloggedBlockStateSupport.containsFluid(state(true, true), Fluids.WATER));
+		assertTrue(FluidloggedBlockStateSupport.matchesFluidProperty(state(true, false), Fluids.WATER));
+		assertTrue(FluidloggedBlockStateSupport.matchesFluidProperty(state(false, true), Fluids.LAVA));
+		assertFalse(FluidloggedBlockStateSupport.matchesFluidProperty(state(true, true), Fluids.WATER));
 	}
 
 	@Test
 	void recognizesOnlySupportedVanillaFluidFamilies() {
-		assertTrue(FluidloggedBlockStateSupport.isSupportedFluid(Fluids.WATER));
-		assertTrue(FluidloggedBlockStateSupport.isSupportedFluid(Fluids.LAVA));
-		assertFalse(FluidloggedBlockStateSupport.isSupportedFluid(Fluids.EMPTY));
+		assertTrue(WorldFluidSupport.isSupportedFluid(Fluids.WATER));
+		assertTrue(WorldFluidSupport.isSupportedFluid(Fluids.LAVA));
+		assertFalse(WorldFluidSupport.isSupportedFluid(Fluids.EMPTY));
 	}
 
 	@Test

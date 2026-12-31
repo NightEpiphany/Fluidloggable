@@ -28,6 +28,15 @@ repositories {
 		name = "Fuzs Mod Resources"
 		url = URI("https://raw.githubusercontent.com/Fuzss/modresources/main/maven/")
 	}
+	exclusiveContent {
+		forRepository {
+			maven {
+				name = "GeckoLib"
+				url = URI("https://dl.cloudsmith.io/public/geckolib3/geckolib/maven/")
+			}
+		}
+		filter { includeGroupAndSubgroups("com.geckolib") }
+	}
 }
 
 dependencies {
@@ -37,9 +46,14 @@ dependencies {
 	implementation("maven.modrinth:modmenu:${providers.gradleProperty("modmenu_version").get()}")
 	implementation("maven.modrinth:cloth-config:${providers.gradleProperty("cloth_config_version").get()}")
 	// Sodium
-	implementation("maven.modrinth:AANobbMI:Q5eO2uNw")
+	compileOnly("maven.modrinth:AANobbMI:Q5eO2uNw")
+	if (!providers.gradleProperty("testVanillaRenderer").isPresent) {
+		runtimeOnly("maven.modrinth:AANobbMI:Q5eO2uNw")
+	}
 	// Lithium
-	implementation("maven.modrinth:gvQqBUqZ:TeGISspc")
+	if (!providers.gradleProperty("testVanillaFlow").isPresent) {
+		runtimeOnly("maven.modrinth:gvQqBUqZ:8yeb3Imo")
+	}
 	compileOnly("maven.modrinth:ox3rDp1B:4pyW4Uba")
 	compileOnly("maven.modrinth:create-fly:26.3-6.0.9-3")
 	compileOnly("curse.maven:createfly-copycats-port-1569572:9605184")
@@ -53,12 +67,16 @@ dependencies {
 	testImplementation("org.junit.jupiter:junit-jupiter")
 	testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 	// Kaleidoscope series
-	/*implementation ("maven.modrinth:kaleidoscope-cookery-refabricated:${providers.gradleProperty("kaleidoscope_cookery_version").get()}-fabric+mc${providers.gradleProperty("minecraft_version").get()}")
+	implementation ("maven.modrinth:kaleidoscope-cookery-refabricated:${providers.gradleProperty("kaleidoscope_cookery_version").get()}-fabric+mc${providers.gradleProperty("minecraft_version").get()}")
 	implementation ("maven.modrinth:kaleidoscope-tavern-refabricated:${providers.gradleProperty("kaleidoscope_tavern_version").get()}-fabric+mc${providers.gradleProperty("minecraft_version").get()}")
 	implementation ("maven.modrinth:kaleidoscope-nether-refabricated:${providers.gradleProperty("kaleidoscope_nether_version").get()}-fabric+mc${providers.gradleProperty("minecraft_version").get()}")
 	implementation ("maven.modrinth:kaleidoscope-end-refabricated:${providers.gradleProperty("kaleidoscope_end_version").get()}-fabric+mc${providers.gradleProperty("minecraft_version").get()}")
-	implementation ("curse.maven:kaleidoscopechinesefood-refabricated-1674961:9606316")
-	implementation ("curse.maven:kaleidoscope-world-liquor-refabricated-1693193:9381306")*/
+	implementation("curse.maven:kaleidoscopechinesefood-refabricated-1674961:10622285")
+	implementation("curse.maven:kaleidoscope-world-liquor-refabricated-1693193:10681036")
+	implementation ("curse.maven:kaleidoscope-sift-1888709:10626327")
+	// Mielon's The Sift
+	implementation("maven.modrinth:j0IfTxBq:PRCcatAv")
+	implementation("com.geckolib:geckolib-fabric-${providers.gradleProperty("minecraft_version").get()}:${providers.gradleProperty("gekcolib_version").get()}")
 	implementation("fuzs.forgeconfigapiport:forgeconfigapiport-fabric:${providers.gradleProperty("forge_config_api_version").get()}")
 }
 

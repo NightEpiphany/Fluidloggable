@@ -60,7 +60,7 @@ public abstract class TatamiMatBlockMixin extends HorizontalDirectionalBlock imp
             RandomSource random,
             CallbackInfoReturnable<BlockState> cir
     ) {
-        if (WaterloggableBlockSupport.isWaterlogged(stateIn) || LavaloggableBlockSupport.isLavalogged(stateIn)) {
+        if (FluidloggedBlockStateSupport.hasFluid(stateIn)) {
             FluidloggedBlockStateSupport.scheduleFluidTick(level, scheduledTickAccess, currentPos, stateIn);
             cir.setReturnValue(
                     FluidloggedBlockStateSupport.preserveFluidlogged(stateIn, super.updateShape(stateIn, level, scheduledTickAccess, currentPos, facing, facingPos, facingState, random))

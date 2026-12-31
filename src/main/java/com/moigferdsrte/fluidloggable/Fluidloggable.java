@@ -4,7 +4,7 @@ import com.moigferdsrte.fluidloggable.network.CompatibilityNetworking;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 
-import com.moigferdsrte.fluidloggable.network.ClientboundFluidUpdatePacket;
+import com.moigferdsrte.fluidloggable.network.ClientFluidUpdatePacket;
 import net.minecraft.resources.Identifier;
 
 import org.slf4j.Logger;
@@ -20,7 +20,7 @@ public final class Fluidloggable implements ModInitializer {
 	public void onInitialize() {
 		LOGGER.info("Initializing Fluidloggable");
 		CompatibilityNetworking.register();
-		PayloadTypeRegistry.clientboundPlay().register(ClientboundFluidUpdatePacket.TYPE, ClientboundFluidUpdatePacket.STREAM_CODEC);
+		PayloadTypeRegistry.clientboundPlay().register(ClientFluidUpdatePacket.TYPE, ClientFluidUpdatePacket.STREAM_CODEC);
 	}
 
 	public static Identifier id(String path) {

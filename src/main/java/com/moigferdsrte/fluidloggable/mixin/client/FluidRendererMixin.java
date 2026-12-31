@@ -30,7 +30,7 @@ public abstract class FluidRendererMixin {
 			final FluidState neighborFluidState
 	) {
 		return occluded && !(direction == Direction.UP
-				&& FluidloggedBlockStateSupport.containsFluid(blockState, fluidState.getType()));
+				&& FluidloggedBlockStateSupport.matchesFluidProperty(blockState, fluidState.getType()));
 	}
 
 	@Redirect(

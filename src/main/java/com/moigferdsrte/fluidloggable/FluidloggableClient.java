@@ -7,7 +7,7 @@ import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 
-import com.moigferdsrte.fluidloggable.network.ClientboundFluidUpdatePacket;
+import com.moigferdsrte.fluidloggable.network.ClientFluidUpdatePacket;
 
 @Environment(EnvType.CLIENT)
 public final class FluidloggableClient implements ClientModInitializer {
@@ -19,8 +19,8 @@ public final class FluidloggableClient implements ClientModInitializer {
         }
 
         ClientPlayNetworking.registerGlobalReceiver(
-                ClientboundFluidUpdatePacket.TYPE,
-                (payload, _) -> ClientboundFluidUpdatePacket.apply(payload)
+                ClientFluidUpdatePacket.TYPE,
+                (payload, _) -> ClientFluidUpdatePacket.apply(payload)
         );
     }
 }

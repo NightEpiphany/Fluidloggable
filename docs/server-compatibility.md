@@ -1,10 +1,11 @@
-# Server compatibility check (Minecraft 26.3)
+# Server compatibility check (Minecraft 26.4.1)
 
 Fluidloggable changes block states at startup and adds fluid data to chunk packets.
 The client must establish server support before reading world data. Turning off
 only the custom fluid-packet receiver cannot make an active client vanilla-compatible.
 
-The configuration phase now exchanges `fluidloggable:compatibility` protocol 1.
+The configuration phase now exchanges `fluidloggable:compatibility` protocol 2.
+Protocol 2 includes the general `fluidlogged` block property and support for modded fluid states.
 The server waits for acknowledgement before world loading. The client cancels
 configuration completion if its startup mode does not match the server's support.
 State belongs to the configuration listener, so reconnecting and reconfiguration
@@ -29,13 +30,35 @@ changing the menu toggle does not undo already-applied mixins. It still requires
 a full restart and also disables the integrated server's fluidlogging features.
 The connection-check mixin remains active in that mode.
 
+## Modded fluids and world saves
+
+Eligible blocks keep their `waterlogged` and `lavalogged` properties. A single
+`fluidlogged` flag covers other fluids. The chunk section stores the exact
+`FluidState`, including the source flag and flowing level. Read it with
+`level.getFluidState(pos)`. Changing the flag alone cannot specify a fluid.
+
+The first time a registered `FlowingFluid` is used, Fluidloggable checks that
+its source can be converted to a world block and read back as the same fluid.
+A water tag does not change fluid identity. An empty bucket collects only
+sources with a registered bucket item. Fluids confined to tanks and custom
+implementations that bypass normal world flow may need a separate adapter.
+
+Section saves use version 2 of `fluidloggable:stored_fluids`. The palette
+stores registry names and state properties, and entries pair local positions
+with palette indices. The loader still accepts legacy water and lava arrays.
+When a fluid is missing, the block becomes dry. Back up the world before removing
+a fluid provider or downgrading. Both sides should have matching fluid providers.
+
 ## Validation
 
 With Java 25, run `./gradlew build` and `./gradlew runClientGameTest`.
 Unit tests cover the support/mode matrix, mismatched protocol values, and isolation
 between connections. The existing client game test checks joining an integrated
-server and synchronizing stored water and lava. The existing server game tests
-cover fluid behavior.
+server and synchronizing water, lava and different juices in the same block.
+The default tests register two mock fluids. Add `-PtestTavern` to
+`runGameTest` or `runClientGameTest` to load Kaleidoscope Tavern for testing.
+Use `-PtestVanillaRenderer` to run without Sodium and `-PtestVanillaFlow`
+to run without Lithium.
 
 Manual connection tests confirmed by the reporter:
 

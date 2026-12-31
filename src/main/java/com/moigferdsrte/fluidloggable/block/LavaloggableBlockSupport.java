@@ -15,7 +15,7 @@ public final class LavaloggableBlockSupport {
 	}
 
 	public static boolean isLavalogged(final BlockState state) {
-		return state.hasProperty(LAVALOGGED) && state.getValue(LAVALOGGED);
+		return state.getValueOrElse(LAVALOGGED, false);
 	}
 
 	public static boolean canStoreLava(final BlockState state) {

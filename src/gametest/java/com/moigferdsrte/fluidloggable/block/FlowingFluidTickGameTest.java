@@ -4,7 +4,9 @@ import com.moigferdsrte.fluidloggable.extension.LevelExtension;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.material.FlowingFluid;
@@ -19,6 +21,18 @@ public final class FlowingFluidTickGameTest {
 	@GameTest(maxTicks = 620)
 	public void settledLavaloggedChannelStopsSchedulingTicks(final GameTestHelper helper) {
 		assertChannelSettlesAndDrains(helper, Fluids.LAVA, FluidloggedGameTestBootstrap.testBlock, 300, 600);
+	}
+
+	@GameTest(maxTicks = 220)
+	public void moddedJuiceFlowsThroughTwoBlocksAndDrains(final GameTestHelper helper) {
+		assertChannelSettlesAndDrains(helper, FluidloggedGameTestBootstrap.blueJuice, FluidloggedGameTestBootstrap.testBlock, 120, 200);
+	}
+
+	@GameTest(maxTicks = 220)
+	public void waterTaggedJuiceFlowsAndDrains(final GameTestHelper helper) {
+		final var juice = BuiltInRegistries.FLUID.get(Identifier.parse("kaleidoscope_tavern:grape_juice"))
+				.map(holder -> (FlowingFluid) holder.value()).orElse(FluidloggedGameTestBootstrap.redJuice);
+		assertChannelSettlesAndDrains(helper, juice, FluidloggedGameTestBootstrap.testBlock, 120, 200);
 	}
 
 	private static void assertChannelSettlesAndDrains(

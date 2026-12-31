@@ -4,8 +4,6 @@ import it.unimi.dsi.fastutil.shorts.Short2ObjectMap;
 import net.minecraft.world.level.material.FluidState;
 
 public interface LevelChunkSectionExtension {
-	Short2ObjectMap<FluidState> fluidloggable$createAndSetFluidStatesMap();
-
 	Short2ObjectMap<FluidState> fluidloggable$copyFluidStates();
 
 	void fluidloggable$copyFluidStatesFrom(LevelChunkSectionExtension source);

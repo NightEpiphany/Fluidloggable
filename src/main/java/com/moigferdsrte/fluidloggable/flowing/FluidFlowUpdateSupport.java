@@ -4,9 +4,10 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.material.FluidState;
-import net.minecraft.world.level.material.Fluids;
 
 public final class FluidFlowUpdateSupport {
+	private static final Direction[] DIRECTIONS = Direction.values();
+
 	private FluidFlowUpdateSupport() {
 	}
 
@@ -20,20 +21,19 @@ public final class FluidFlowUpdateSupport {
 			final BlockPos changedPos
 	) {
 		scheduleFluidTick(level, changedPos);
-		for (Direction direction : Direction.values()) {
+		scheduleNeighbouringFluidTicks(level, changedPos);
+	}
+
+	public static void scheduleNeighbouringFluidTicks(final ServerLevel level, final BlockPos changedPos) {
+		for (Direction direction : DIRECTIONS) {
 			scheduleFluidTick(level, changedPos.relative(direction));
 		}
 	}
 
 	private static void scheduleFluidTick(final ServerLevel level, final BlockPos pos) {
 		final FluidState fluidState = level.getFluidState(pos);
-		if (!fluidState.isEmpty() && isSupportedFluid(fluidState)) {
+		if (!fluidState.isEmpty() && WorldFluidSupport.isSupportedFluid(fluidState.getType())) {
 			level.scheduleTick(pos, fluidState.getType(), fluidState.getType().getTickDelay(level));
 		}
-	}
-
-	private static boolean isSupportedFluid(final FluidState state) {
-		return state.getType().equals(Fluids.WATER)
-				|| state.getType().equals(Fluids.LAVA);
 	}
 }

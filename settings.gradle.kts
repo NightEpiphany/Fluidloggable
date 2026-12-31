@@ -14,4 +14,4 @@ pluginManagement {
 }
 
 // Should match your modid
-rootProject.name = "FL-26.4-fabric"
+rootProject.name = "FL-26.4.1-fabric"

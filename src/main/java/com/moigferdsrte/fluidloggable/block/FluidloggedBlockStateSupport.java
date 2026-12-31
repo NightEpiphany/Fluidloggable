@@ -1,25 +1,40 @@
 package com.moigferdsrte.fluidloggable.block;
 
+import com.moigferdsrte.fluidloggable.flowing.WorldFluidSupport;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.item.context.BlockPlaceContext;
-import net.minecraft.world.level.Level;
 import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.ScheduledTickAccess;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.level.block.state.properties.Property;
 import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.level.material.Fluids;
 
 public final class FluidloggedBlockStateSupport {
+	public static final BooleanProperty FLUIDLOGGED = BooleanProperty.create("fluidlogged");
+
 	private FluidloggedBlockStateSupport() {
 	}
 
+	public static boolean isFluidlogged(final BlockState state) {
+		return state.getValueOrElse(FLUIDLOGGED, false);
+	}
+
+	public static boolean hasFluid(final BlockState state) {
+		return isFluidlogged(state) || WaterloggableBlockSupport.isWaterlogged(state)
+				|| LavaloggableBlockSupport.isLavalogged(state);
+	}
+
 	public static BlockState normalize(final BlockState state) {
-		if (LavaloggableBlockSupport.isLavalogged(state)
-				&& WaterloggableBlockSupport.isWaterlogged(state)) {
-			return state.setValue(WaterloggableBlockSupport.WATERLOGGED, false);
+		if (LavaloggableBlockSupport.isLavalogged(state)) {
+			return withFluid(state, Fluids.LAVA.getSource());
+		}
+		if (WaterloggableBlockSupport.isWaterlogged(state) && isFluidlogged(state)) {
+			return state.setValue(FLUIDLOGGED, false);
 		}
 		return state;
 	}
@@ -37,7 +52,7 @@ public final class FluidloggedBlockStateSupport {
 	public static BlockState withDefaultFluidPropertiesFalse(final BlockState state) {
 		return ConfiguredFluidloggableBlockSupport.isConfigured(state)
 				? defaultToDry(state)
-				: withDefaultLavaloggedFalse(state);
+				: withDefaultLavaloggedFalse(isFluidlogged(state) ? state.setValue(FLUIDLOGGED, false) : state);
 	}
 
 	public static BlockState withPlacementFluid(final BlockState state, final BlockPlaceContext context) {
@@ -45,18 +60,16 @@ public final class FluidloggedBlockStateSupport {
 	}
 
 	public static BlockState withFluid(final BlockState state, final FluidState fluidState) {
+		final Fluid fluid = fluidState.getType();
 		BlockState result = state;
 		if (result.hasProperty(WaterloggableBlockSupport.WATERLOGGED)) {
-			result = result.setValue(WaterloggableBlockSupport.WATERLOGGED, false);
+			result = result.setValue(WaterloggableBlockSupport.WATERLOGGED, isWater(fluid));
 		}
 		if (result.hasProperty(LavaloggableBlockSupport.LAVALOGGED)) {
-			result = result.setValue(LavaloggableBlockSupport.LAVALOGGED, false);
+			result = result.setValue(LavaloggableBlockSupport.LAVALOGGED, isLava(fluid));
 		}
-		if (isLava(fluidState.getType()) && result.hasProperty(LavaloggableBlockSupport.LAVALOGGED)) {
-			return result.setValue(LavaloggableBlockSupport.LAVALOGGED, true);
-		}
-		if (isWater(fluidState.getType()) && result.hasProperty(WaterloggableBlockSupport.WATERLOGGED)) {
-			return result.setValue(WaterloggableBlockSupport.WATERLOGGED, true);
+		if (result.hasProperty(FLUIDLOGGED)) {
+			result = result.setValue(FLUIDLOGGED, !WorldFluidSupport.isVanillaFluid(fluid) && WorldFluidSupport.isSupportedFluid(fluid));
 		}
 		return result;
 	}
@@ -75,6 +88,9 @@ public final class FluidloggedBlockStateSupport {
 					LavaloggableBlockSupport.isLavalogged(oldState)
 			);
 		}
+		if (result.hasProperty(FLUIDLOGGED)) {
+			result = result.setValue(FLUIDLOGGED, isFluidlogged(oldState));
+		}
 		return normalize(result);
 	}
 
@@ -86,15 +102,13 @@ public final class FluidloggedBlockStateSupport {
 	}
 
 	public static boolean canStoreFluid(final BlockState state, final Fluid fluid) {
-		if (!isSupportedFluid(fluid)) {
-			return false;
+		if (isWater(fluid)) {
+			return WaterloggableBlockSupport.canStoreWater(state);
 		}
-		if (hasNativeFluidContainer(state)) {
-			return isLava(fluid)
-					? LavaloggableBlockSupport.canStoreLava(state)
-					: WaterloggableBlockSupport.canStoreWater(state);
+		if (isLava(fluid)) {
+			return LavaloggableBlockSupport.canStoreLava(state);
 		}
-		return ConfiguredFluidloggableBlockSupport.isConfigured(state);
+		return state.hasProperty(FLUIDLOGGED) && WorldFluidSupport.isSupportedFluid(fluid);
 	}
 
 	public static boolean canStoreFluid(
@@ -103,19 +117,7 @@ public final class FluidloggedBlockStateSupport {
 			final BlockState state,
 			final Fluid fluid
 	) {
-		if (ConfiguredFluidloggableBlockSupport.isConfigured(state)) {
-			return isSupportedFluid(fluid)
-					&& ConfiguredFluidloggableBlockSupport.isConfigured(state, level, pos);
-		}
-		if (hasNativeFluidContainer(state)) {
-			return canStoreFluid(state, fluid);
-		}
-		return isSupportedFluid(fluid)
-				&& ConfiguredFluidloggableBlockSupport.isConfigured(state, level, pos);
-	}
-
-	public static boolean isSupportedFluid(final Fluid fluid) {
-		return isWater(fluid) || isLava(fluid);
+		return canStoreFluid(state, fluid) && ConfiguredFluidloggableBlockSupport.acceptsShape(level, pos, state);
 	}
 
 	public static FluidState selectFluidForRendering(
@@ -123,7 +125,7 @@ public final class FluidloggedBlockStateSupport {
 			final FluidState storedFluid,
 			final FluidState fallback
 	) {
-		return !storedFluid.isEmpty() && containsFluid(state, storedFluid.getType())
+		return !storedFluid.isEmpty() && matchesFluidProperty(state, storedFluid.getType())
 				? storedFluid
 				: fallback;
 	}
@@ -135,25 +137,25 @@ public final class FluidloggedBlockStateSupport {
 			final FluidState storedFluid,
 			final FluidState fallback
 	) {
-		return !storedFluid.isEmpty() && containsFluid(level, pos, state, storedFluid.getType())
+		return !storedFluid.isEmpty() && matchesFluidProperty(state, storedFluid.getType())
+				&& ConfiguredFluidloggableBlockSupport.acceptsShape(level, pos, state)
 				? storedFluid
 				: fallback;
 	}
 
 	public static boolean hasDifferentLightEmission(final FluidState previous, final FluidState current) {
-		return isLava(previous.getType()) != isLava(current.getType());
+		return WorldFluidSupport.lightEmission(previous) != WorldFluidSupport.lightEmission(current);
 	}
 
-	public static boolean containsFluid(final BlockState state, final Fluid fluid) {
-		if (hasNativeFluidContainer(state)) {
-			if (isLava(fluid)) {
-				return LavaloggableBlockSupport.isLavalogged(state);
-			}
-			return isWater(fluid)
-					&& !LavaloggableBlockSupport.isLavalogged(state)
-					&& WaterloggableBlockSupport.isWaterlogged(state);
+	// A block state alone can identify the modded-fluid marker, but only the section knows its type.
+	public static boolean matchesFluidProperty(final BlockState state, final Fluid fluid) {
+		if (LavaloggableBlockSupport.isLavalogged(state)) {
+			return isLava(fluid);
 		}
-		return isSupportedFluid(fluid) && ConfiguredFluidloggableBlockSupport.isConfigured(state);
+		if (WaterloggableBlockSupport.isWaterlogged(state)) {
+			return isWater(fluid);
+		}
+		return isFluidlogged(state) && !WorldFluidSupport.isVanillaFluid(fluid) && WorldFluidSupport.isSupportedFluid(fluid);
 	}
 
 	public static boolean containsFluid(
@@ -162,15 +164,8 @@ public final class FluidloggedBlockStateSupport {
 			final BlockState state,
 			final Fluid fluid
 	) {
-		if (ConfiguredFluidloggableBlockSupport.isConfigured(state)
-				&& !ConfiguredFluidloggableBlockSupport.isConfigured(state, level, pos)) {
-			return false;
-		}
-		if (hasNativeFluidContainer(state)) {
-			return containsFluid(state, fluid);
-		}
-		return isSupportedFluid(fluid)
-				&& ConfiguredFluidloggableBlockSupport.isConfigured(state, level, pos);
+		return matchesFluidProperty(state, fluid) && ConfiguredFluidloggableBlockSupport.acceptsShape(level, pos, state)
+				&& (!isFluidlogged(state) || level.getFluidState(pos).getType() == fluid);
 	}
 
 	public static boolean hasNonFluidloggedStateChange(final BlockState oldState, final BlockState newState) {
@@ -189,17 +184,9 @@ public final class FluidloggedBlockStateSupport {
 	}
 
 	public static boolean canPlaceFluid(final BlockState state, final Fluid fluid) {
-		if (hasNativeFluidContainer(state)) {
-			if (isLava(fluid)) {
-				return LavaloggableBlockSupport.canStoreLava(state)
-						&& !LavaloggableBlockSupport.isLavalogged(state);
-			}
-			return isWater(fluid)
-					&& WaterloggableBlockSupport.canStoreWater(state)
-					&& !WaterloggableBlockSupport.isWaterlogged(state)
-					&& !LavaloggableBlockSupport.isLavalogged(state);
-		}
-		return isSupportedFluid(fluid) && ConfiguredFluidloggableBlockSupport.isConfigured(state);
+		return canStoreFluid(state, fluid) && !isFluidlogged(state)
+				&& !LavaloggableBlockSupport.isLavalogged(state)
+				&& (isLava(fluid) || !WaterloggableBlockSupport.isWaterlogged(state));
 	}
 
 	public static boolean canPlaceFluid(
@@ -208,18 +195,8 @@ public final class FluidloggedBlockStateSupport {
 			final BlockState state,
 			final Fluid fluid
 	) {
-		if (!level.getFluidState(pos).isEmpty()) {
-			return false;
-		}
-		if (ConfiguredFluidloggableBlockSupport.isConfigured(state)) {
-			return isSupportedFluid(fluid)
-					&& ConfiguredFluidloggableBlockSupport.isConfigured(state, level, pos);
-		}
-		if (hasNativeFluidContainer(state)) {
-			return canPlaceFluid(state, fluid);
-		}
-		return isSupportedFluid(fluid)
-				&& ConfiguredFluidloggableBlockSupport.isConfigured(state, level, pos);
+		return canPlaceFluid(state, fluid) && ConfiguredFluidloggableBlockSupport.acceptsShape(level, pos, state)
+				&& level.getFluidState(pos).isEmpty();
 	}
 
 	public static void scheduleFluidTick(
@@ -228,31 +205,26 @@ public final class FluidloggedBlockStateSupport {
 			final BlockPos pos,
 			final BlockState state
 	) {
-		if (LavaloggableBlockSupport.isLavalogged(state)) {
-			LavaloggableBlockSupport.scheduleLavaTick(level, ticks, pos, state);
-		} else {
-			WaterloggableBlockSupport.scheduleWaterTick(level, ticks, pos, state);
+		if (hasFluid(state)) {
+			final FluidState fluid = isFluidlogged(state) ? level.getFluidState(pos)
+					: getFluidState(state, Fluids.EMPTY.defaultFluidState());
+			if (!fluid.isEmpty()) {
+				ticks.scheduleTick(pos, fluid.getType(), fluid.getType().getTickDelay(level));
+			}
 		}
 	}
 
 	public static void scheduleFluidTick(final Level level, final BlockPos pos, final BlockState state) {
-		if (LavaloggableBlockSupport.isLavalogged(state)) {
-			LavaloggableBlockSupport.scheduleLavaTick(level, pos, state);
-		} else {
-			WaterloggableBlockSupport.scheduleWaterTick(level, pos, state);
+		if (!level.isClientSide()) {
+			scheduleFluidTick(level, level, pos, state);
 		}
 	}
 
 	private static boolean isWater(final Fluid fluid) {
-		return fluid.equals(Fluids.WATER);
-	}
-
-	private static boolean hasNativeFluidContainer(final BlockState state) {
-		return state.hasProperty(WaterloggableBlockSupport.WATERLOGGED)
-				|| state.hasProperty(LavaloggableBlockSupport.LAVALOGGED);
+		return fluid == Fluids.WATER;
 	}
 
 	private static boolean isLava(final Fluid fluid) {
-		return fluid.equals(Fluids.LAVA);
+		return fluid == Fluids.LAVA;
 	}
 }

@@ -10,17 +10,17 @@ import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.FluidState;
 import org.jspecify.annotations.NonNull;
 
-public record ClientboundFluidUpdatePacket(BlockPos pos, FluidState state) implements CustomPacketPayload {
-	public static final Type<ClientboundFluidUpdatePacket> TYPE = new Type<>(Fluidloggable.id("fluid_update"));
-	public static final StreamCodec<FriendlyByteBuf, ClientboundFluidUpdatePacket> STREAM_CODEC = StreamCodec.composite(
+public record ClientFluidUpdatePacket(BlockPos pos, FluidState state) implements CustomPacketPayload {
+	public static final Type<ClientFluidUpdatePacket> TYPE = new Type<>(Fluidloggable.id("fluid_update"));
+	public static final StreamCodec<FriendlyByteBuf, ClientFluidUpdatePacket> STREAM_CODEC = StreamCodec.composite(
 		BlockPos.STREAM_CODEC,
-		ClientboundFluidUpdatePacket::pos,
+		ClientFluidUpdatePacket::pos,
 		ByteBufCodecs.idMapper(Fluid.FLUID_STATE_REGISTRY::byId, Fluid.FLUID_STATE_REGISTRY::getId),
-		ClientboundFluidUpdatePacket::state,
-		ClientboundFluidUpdatePacket::new
+		ClientFluidUpdatePacket::state,
+		ClientFluidUpdatePacket::new
 	);
 
-	public static void apply(final ClientboundFluidUpdatePacket packet) {
+	public static void apply(final ClientFluidUpdatePacket packet) {
 		ClientPacketHandler.handleFluidUpdate(packet.pos, packet.state);
 	}
 
