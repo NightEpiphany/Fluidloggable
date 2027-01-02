@@ -30,9 +30,137 @@ public final class FlowingFluidTickGameTest {
 
 	@GameTest(maxTicks = 220)
 	public void waterTaggedJuiceFlowsAndDrains(final GameTestHelper helper) {
-		final var juice = BuiltInRegistries.FLUID.get(Identifier.parse("kaleidoscope_tavern:grape_juice"))
+		assertChannelSettlesAndDrains(helper, grapeJuice(), FluidloggedGameTestBootstrap.testBlock, 120, 200);
+	}
+
+	private static FlowingFluid grapeJuice() {
+		return BuiltInRegistries.FLUID.get(Identifier.parse("kaleidoscope_tavern:grape_juice"))
 				.map(holder -> (FlowingFluid) holder.value()).orElse(FluidloggedGameTestBootstrap.redJuice);
-		assertChannelSettlesAndDrains(helper, juice, FluidloggedGameTestBootstrap.testBlock, 120, 200);
+	}
+
+	private static FlowingFluid ichor() {
+		return (FlowingFluid) BuiltInRegistries.FLUID.get(Identifier.parse("the_sift:ichor")).orElseThrow().value();
+	}
+
+	@GameTest(maxTicks = 200)
+	public void juiceCoversPreplacedBlocksOnOpenFloor(final GameTestHelper helper) {
+		assertOpenSpread(helper, grapeJuice(), 6);
+	}
+
+	@GameTest(maxTicks = 200)
+	public void ichorCoversPreplacedBlocksOnOpenFloor(final GameTestHelper helper) {
+		assertOpenSpread(helper, ichor(), 5);
+	}
+
+	private static void assertOpenSpread(final GameTestHelper helper, final FlowingFluid fluid, final int amount) {
+		final var level = helper.getLevel();
+		final var center = prepareBasin(helper);
+		final var slab = center.east(2);
+		final var fence = center.north(2);
+		final var torch = center.south(2);
+		level.setBlock(slab, Blocks.OAK_SLAB.defaultBlockState(), Block.UPDATE_ALL);
+		level.setBlock(fence, Blocks.OAK_FENCE.defaultBlockState(), Block.UPDATE_ALL);
+		level.setBlock(torch, Blocks.TORCH.defaultBlockState(), Block.UPDATE_ALL);
+		level.setBlock(center, fluid.getSource().createLegacyBlock(), Block.UPDATE_ALL);
+		helper.runAtTickTime(70, () -> {
+			for (var pos : new BlockPos[]{slab, fence, torch}) {
+				helper.assertTrue(FluidloggedBlockStateSupport.isFluidlogged(level.getBlockState(pos))
+						&& level.getFluidState(pos) == fluid.getFlowing(amount),
+						"Spread must cover the preplaced block at distance two: " + level.getBlockState(pos)
+								+ " with " + level.getFluidState(pos));
+			}
+			helper.assertTrue(level.getBlockState(slab).is(Blocks.OAK_SLAB) && level.getBlockState(fence).is(Blocks.OAK_FENCE)
+					&& level.getBlockState(torch).is(Blocks.TORCH), "Fluid must not destroy the hosts");
+			level.setBlock(center, Blocks.STONE.defaultBlockState(), Block.UPDATE_ALL);
+		});
+		helper.runAtTickTime(170, () -> {
+			for (var pos : new BlockPos[]{slab, fence, torch}) {
+				helper.assertTrue(level.getFluidState(pos).isEmpty() && !FluidloggedBlockStateSupport.hasFluid(level.getBlockState(pos)),
+						"Preplaced blocks must drain after removing the source");
+			}
+			helper.succeed();
+		});
+	}
+
+	private static BlockPos prepareBasin(final GameTestHelper helper) {
+		final var level = helper.getLevel();
+		for (int x = 0; x <= 7; x++) {
+			for (int z = 0; z <= 7; z++) {
+				final var pos = helper.absolutePos(new BlockPos(x, 2, z));
+				level.setBlock(pos.below(), Blocks.STONE.defaultBlockState(), Block.UPDATE_ALL);
+				if (x == 0 || z == 0 || x == 7 || z == 7) {
+					level.setBlock(pos, Blocks.STONE.defaultBlockState(), Block.UPDATE_ALL);
+				}
+			}
+		}
+		return helper.absolutePos(new BlockPos(3, 2, 3));
+	}
+
+	@GameTest(maxTicks = 1)
+	public void ichorTakesDownhillPathThroughFence(final GameTestHelper helper) {
+		final var level = helper.getLevel();
+		final var ichor = ichor();
+		final var center = prepareBasin(helper);
+		final var fence = center.east();
+		level.setBlock(fence, Blocks.OAK_FENCE.defaultBlockState(), Block.UPDATE_ALL);
+		level.setBlock(fence.below(), Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+		level.setBlock(center, ichor.getSource().createLegacyBlock(), Block.UPDATE_ALL);
+		ichor.getSource().tick(level, center, level.getBlockState(center));
+		helper.assertTrue(level.getFluidState(fence) == ichor.getFlowing(6), "Ichor must enter a dry fence above a drop");
+		helper.assertTrue(level.getFluidState(center.west()).isEmpty(), "The downhill preference must be preserved");
+		helper.succeed();
+	}
+
+	@GameTest(maxTicks = 1)
+	public void fallingIchorFillsPreplacedSlab(final GameTestHelper helper) {
+		final var level = helper.getLevel();
+		final var ichor = ichor();
+		final var slab = helper.absolutePos(new BlockPos(3, 2, 3));
+		level.setBlock(slab, Blocks.OAK_SLAB.defaultBlockState(), Block.UPDATE_ALL);
+		level.setBlock(slab.above(), ichor.getSource().createLegacyBlock(), Block.UPDATE_ALL);
+		ichor.getSource().tick(level, slab.above(), level.getBlockState(slab.above()));
+		helper.assertTrue(level.getBlockState(slab).is(Blocks.OAK_SLAB)
+				&& level.getFluidState(slab) == ichor.getFlowing(8), "Falling Ichor must fill a dry slab without creating a source");
+		helper.succeed();
+	}
+
+	@GameTest(maxTicks = 220)
+	public void ichorFlowsThroughPreplacedFencesAndDrains(final GameTestHelper helper) {
+		assertChannelSettlesAndDrains(helper, ichor(), Blocks.OAK_FENCE, 120, 200);
+	}
+
+	@GameTest(maxTicks = 1)
+	public void ichorPreservesPlantsAndLeavesOtherLiquidsAlone(final GameTestHelper helper) {
+		final var level = helper.getLevel();
+		final var ichor = ichor();
+		final var center = prepareBasin(helper);
+		final var grass = center.east();
+		final var fence = center.west();
+		level.setBlock(grass.below(), Blocks.DIRT.defaultBlockState(), Block.UPDATE_ALL);
+		level.setBlock(grass, Blocks.SHORT_GRASS.defaultBlockState(), Block.UPDATE_ALL);
+		level.setBlock(fence, Blocks.OAK_FENCE.defaultBlockState(), Block.UPDATE_ALL);
+		final var juice = grapeJuice().getFlowing(3);
+		((LevelExtension) level).fluidloggable$setFluid(fence, juice, Block.UPDATE_ALL);
+		level.setBlock(center, ichor.getSource().createLegacyBlock(), Block.UPDATE_ALL);
+		ichor.getSource().tick(level, center, level.getBlockState(center));
+		helper.assertTrue(level.getBlockState(grass).is(Blocks.SHORT_GRASS)
+				&& level.getFluidState(grass) == ichor.getFlowing(6), "Ichor must not wash away fluidloggable plants");
+		helper.assertTrue(level.getFluidState(fence) == juice, "Ichor must not replace another stored fluid");
+		helper.succeed();
+	}
+
+	@GameTest(maxTicks = 1)
+	public void juiceReplenishesStoredFlowFromAdjacentSource(final GameTestHelper helper) {
+		final var level = helper.getLevel();
+		final var juice = grapeJuice();
+		final var center = prepareBasin(helper);
+		final var fence = center.east();
+		level.setBlock(fence, Blocks.OAK_FENCE.defaultBlockState(), Block.UPDATE_ALL);
+		((LevelExtension) level).fluidloggable$setFluid(fence, juice.getFlowing(1), Block.UPDATE_ALL);
+		level.setBlock(center, juice.getSource().createLegacyBlock(), Block.UPDATE_ALL);
+		juice.getSource().tick(level, center, level.getBlockState(center));
+		helper.assertTrue(level.getFluidState(fence) == juice.getFlowing(7), "The source must replenish a weaker flow in a fence");
+		helper.succeed();
 	}
 
 	private static void assertChannelSettlesAndDrains(

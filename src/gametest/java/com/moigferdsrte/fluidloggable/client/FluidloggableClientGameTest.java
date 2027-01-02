@@ -86,6 +86,40 @@ public final class FluidloggableClientGameTest implements FabricClientGameTest, 
 			context.waitTicks(4);
 			final boolean sodium = net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("sodium");
 			context.takeScreenshot(sodium ? "fluidloggable-sodium" : "fluidloggable-vanilla");
+
+			// Reuse the glass trough. Only the source is placed, the game fills the dry hosts.
+			final var ichor = (FlowingFluid) BuiltInRegistries.FLUID.get(Identifier.parse("the_sift:ichor"))
+					.orElseThrow().value();
+			world.getServer().runOnServer(server -> {
+				final var level = connection.getServerLevel();
+				for (int x = -3; x <= 3; x++) {
+					level.setBlock(waterPos.east(x), Blocks.STONE.defaultBlockState(), Block.UPDATE_ALL);
+				}
+				for (int x = -3; x <= 3; x++) {
+					final Block host = switch (x) {
+						case 2 -> Blocks.OAK_SLAB;
+						case 1 -> Blocks.OAK_FENCE;
+						case 0 -> Blocks.TORCH;
+						case -1 -> Blocks.IRON_BARS;
+						default -> Blocks.AIR;
+					};
+					level.setBlock(waterPos.east(x), host.defaultBlockState(), Block.UPDATE_ALL);
+				}
+				level.setBlock(lavaPos, ichor.getSource().createLegacyBlock(), Block.UPDATE_ALL);
+			});
+			context.waitFor(client -> client.level != null
+					&& client.level.getBlockState(waterPos.east(2)).is(Blocks.OAK_SLAB)
+					&& client.level.getFluidState(waterPos.east(2)) == ichor.getFlowing(6)
+					&& client.level.getBlockState(waterPos.east()).is(Blocks.OAK_FENCE)
+					&& client.level.getFluidState(waterPos.east()) == ichor.getFlowing(5)
+					&& client.level.getBlockState(waterPos).is(Blocks.TORCH)
+					&& client.level.getFluidState(waterPos) == ichor.getFlowing(4)
+					&& client.level.getBlockState(waterPos.west()).is(Blocks.IRON_BARS)
+					&& client.level.getFluidState(waterPos.west()) == ichor.getFlowing(3)
+					&& client.level.getFluidState(juicePos) == ichor.getFlowing(1));
+			connection.waitForChunksRender();
+			context.waitTicks(10);
+			context.takeScreenshot(sodium ? "ichor-sodium" : "ichor-vanilla");
 		}
 	}
 }

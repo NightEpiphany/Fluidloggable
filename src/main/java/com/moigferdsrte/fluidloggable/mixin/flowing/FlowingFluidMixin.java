@@ -1,5 +1,8 @@
 package com.moigferdsrte.fluidloggable.mixin.flowing;
 
+import com.llamalad7.mixinextras.injector.v2.WrapWithCondition;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.llamalad7.mixinextras.sugar.Local;
 import com.llamalad7.mixinextras.sugar.Share;
 import com.llamalad7.mixinextras.sugar.ref.LocalRef;
@@ -115,21 +118,9 @@ public abstract class FlowingFluidMixin extends Fluid {
 		);
 	}
 
-	@Inject(method = "canHoldSpecificFluid", at = @At("HEAD"), cancellable = true)
-	private static void fluidloggable$letFluidloggedBlocksHoldPassingFluid(
-		final BlockGetter level,
-		final BlockPos pos,
-		final BlockState state,
-		final FluidState newFluidState,
-		final CallbackInfoReturnable<Boolean> cir
-	) {
-		final Fluid newFluid = newFluidState.getType();
-		if (FluidloggedBlockStateSupport.canStoreFluid(level, pos, state, newFluid)) {
-			cir.setReturnValue(true);
-		}
-	}
-
-	@Inject(method = "canHoldFluid", at = @At("HEAD"), cancellable = true)
+	// Some mods veto non-source flow at HEAD because their own container flag
+	// represents sources only. Our section storage supports the exact flowing state.
+	@Inject(method = {"canHoldSpecificFluid", "canHoldFluid"}, at = @At("HEAD"), cancellable = true, order = 900)
 	private static void fluidloggable$letFluidloggedBlocksAcceptFlow(
 		final BlockGetter level,
 		final BlockPos pos,
@@ -137,12 +128,26 @@ public abstract class FlowingFluidMixin extends Fluid {
 		final FluidState fluidState,
 		final CallbackInfoReturnable<Boolean> cir
 	) {
-		final Fluid fluid = fluidState.getType();
-		if (FluidloggedBlockStateSupport.canStoreFluid(level, pos, state, fluid)) {
+		if (FluidloggedBlockStateSupport.canStoreFluid(level, pos, state, fluidState.getType())) {
 			cir.setReturnValue(true);
 		}
 	}
 
+	// Use the fluid's chosen destination and computed level before dispatching to
+	// spreadTo. Overrides such as Ichor's may skip the base method or break plants.
+	@WrapWithCondition(
+		method = {"spread", "spreadToSides"},
+		at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/material/FlowingFluid;spreadTo(Lnet/minecraft/world/level/LevelAccessor;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/core/Direction;Lnet/minecraft/world/level/material/FluidState;)V")
+	)
+	private boolean fluidloggable$shouldPlaceFluidBlock(
+			final FlowingFluid fluid, final LevelAccessor level, final BlockPos pos, final BlockState state,
+			final Direction direction, final FluidState target
+	) {
+		return WorldFluidSupport.isVanillaFluid(fluid) || !fluidloggable$tryStoreFlow(level, pos, state, target);
+	}
+
+	// Vanilla lava performs contact reactions before calling the base method.
+	// This also covers direct super.spreadTo calls from custom spreading algorithms.
 	@Inject(method = "spreadTo", at = @At("HEAD"), cancellable = true)
 	private void fluidloggable$spreadIntoFluidloggedBlock(
 		final LevelAccessor level,
@@ -152,18 +157,40 @@ public abstract class FlowingFluidMixin extends Fluid {
 		final FluidState target,
 		final CallbackInfo ci
 	) {
-		final Fluid targetFluid = target.getType();
-		if (FluidloggedBlockStateSupport.canStoreFluid(level, pos, state, targetFluid)) {
-			final FluidState currentFluid = level.getFluidState(pos);
-			if (FluidFlowUpdateSupport.shouldReplaceStoredFluid(currentFluid, target)) {
-				((LevelExtension)level).fluidloggable$setFluid(
-						pos,
-						target,
-						Block.UPDATE_ALL | Fluidloggable.UPDATE_SCHEDULE_FLUID_TICK
-				);
-			}
+		if (fluidloggable$tryStoreFlow(level, pos, state, target)) {
 			ci.cancel();
 		}
+	}
+
+	@Unique
+	private static boolean fluidloggable$tryStoreFlow(final LevelAccessor level, final BlockPos pos,
+			final BlockState state, final FluidState target) {
+		if (!FluidloggedBlockStateSupport.canStoreFluid(level, pos, state, target.getType())) {
+			return false;
+		}
+		final FluidState current = level.getFluidState(pos);
+		if (FluidFlowUpdateSupport.shouldReplaceStoredFluid(current, target)) {
+			((LevelExtension) level).fluidloggable$setFluid(pos, target,
+					Block.UPDATE_ALL | Fluidloggable.UPDATE_SCHEDULE_FLUID_TICK);
+		}
+		return true;
+	}
+
+	@WrapOperation(
+		method = {"spread", "getSpread"},
+		at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/material/FluidState;canBeReplacedWith(Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/material/FluidState;Lnet/minecraft/core/Direction;)Z")
+	)
+	private boolean fluidloggable$replenishStoredFlow(
+			final FluidState current, final BlockGetter level, final BlockPos pos, final FluidState incoming,
+			final Direction direction, final Operation<Boolean> original
+	) {
+		// Refreshing a stored level of the same fluid is not block replacement.
+		if (!current.isSource() && current.getType() == this && incoming.getType() == this
+				&& !WorldFluidSupport.isVanillaFluid(this)
+				&& FluidloggedBlockStateSupport.isFluidlogged(level.getBlockState(pos))) {
+			return true;
+		}
+		return original.call(current, level, pos, incoming, direction);
 	}
 
 	@Inject(method = "tick", at = @At("HEAD"), cancellable = true)
